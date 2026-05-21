@@ -1,0 +1,4 @@
+fmp:
+  enabled: true
+  base-url: https://financialmodelingprep.com
+  api-key: ${FMP_API_KEY}

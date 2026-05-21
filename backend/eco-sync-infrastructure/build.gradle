@@ -10,7 +10,7 @@ dependencies {
     implementation project(':eco-sync-domain')
 
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
-    implementation 'org.springframework.boot:spring-boot-starter-webflux'
+    implementation 'org.springframework:spring-web'
     implementation 'org.mnode.ical4j:ical4j:3.2.19'
     implementation 'org.mapstruct:mapstruct:1.5.5.Final'
     annotationProcessor 'org.mapstruct:mapstruct:1.5.5.Final'
