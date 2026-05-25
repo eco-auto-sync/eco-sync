@@ -82,9 +82,7 @@ export default function MyPage() {
         })) ?? []
 
   const categoriesParam = subscription?.indicatorCategories?.length
-    ? subscription.indicatorCategories
-        .map((s) => `${s.code}:${s.impact}:${(s.countryCodes ?? []).join('-')}`)
-        .join(',')
+    ? subscription.indicatorCategories.map((s) => `${s.code}:${s.impact}`).join(',')
     : ''
 
   const editUrl = subscription

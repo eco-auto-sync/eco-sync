@@ -9,21 +9,12 @@ interface Category {
   sampleIndicators: string[]
 }
 
-interface AvailableCountry {
-  code: string
-  name: string
-  flag: string
-}
-
 interface Props {
   category: Category
   selected: boolean
   impact: ImpactLevel
-  selectedCountryCodes: string[]
-  availableCountries: AvailableCountry[]
   onToggle: () => void
   onImpactChange: (impact: ImpactLevel) => void
-  onCountryCodesChange: (codes: string[]) => void
 }
 
 const IMPACT_OPTIONS: { value: ImpactLevel; label: string; desc: string }[] = [
@@ -36,21 +27,9 @@ export default function IndicatorCategoryCard({
   category,
   selected,
   impact,
-  selectedCountryCodes,
-  availableCountries,
   onToggle,
   onImpactChange,
-  onCountryCodesChange,
 }: Props) {
-  function toggleCountry(code: string) {
-    if (selectedCountryCodes.includes(code)) {
-      if (selectedCountryCodes.length === 1) return // 최소 1개 유지
-      onCountryCodesChange(selectedCountryCodes.filter((c) => c !== code))
-    } else {
-      onCountryCodesChange([...selectedCountryCodes, code])
-    }
-  }
-
   return (
     <div
       className={`rounded-2xl border-2 p-5 transition-all ${
@@ -82,52 +61,25 @@ export default function IndicatorCategoryCard({
       </button>
 
       {selected && (
-        <div className="mt-4 space-y-3 border-t border-emerald-200 pt-3">
-          <div>
-            <p className="mb-2 text-xs font-medium text-zinc-500">중요도</p>
-            <div className="flex gap-1.5">
-              {IMPACT_OPTIONS.map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => onImpactChange(opt.value)}
-                  title={opt.desc}
-                  className={`flex-1 rounded-lg py-1.5 text-xs font-medium transition-colors ${
-                    impact === opt.value
-                      ? 'bg-emerald-500 text-white'
-                      : 'bg-white text-zinc-500 hover:bg-emerald-50 hover:text-emerald-700'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
+        <div className="mt-4 border-t border-emerald-200 pt-3">
+          <p className="mb-2 text-xs font-medium text-zinc-500">중요도</p>
+          <div className="flex gap-1.5">
+            {IMPACT_OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => onImpactChange(opt.value)}
+                title={opt.desc}
+                className={`flex-1 rounded-lg py-1.5 text-xs font-medium transition-colors ${
+                  impact === opt.value
+                    ? 'bg-emerald-500 text-white'
+                    : 'bg-white text-zinc-500 hover:bg-emerald-50 hover:text-emerald-700'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
           </div>
-
-          {availableCountries.length > 0 && (
-            <div>
-              <p className="mb-2 text-xs font-medium text-zinc-500">국가</p>
-              <div className="flex flex-wrap gap-1.5">
-                {availableCountries.map((c) => {
-                  const isOn = selectedCountryCodes.includes(c.code)
-                  return (
-                    <button
-                      key={c.code}
-                      type="button"
-                      onClick={() => toggleCountry(c.code)}
-                      className={`rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
-                        isOn
-                          ? 'bg-emerald-500 text-white'
-                          : 'bg-white text-zinc-400 ring-1 ring-zinc-200 hover:ring-zinc-300'
-                      }`}
-                    >
-                      {c.flag} {c.code}
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-          )}
         </div>
       )}
     </div>

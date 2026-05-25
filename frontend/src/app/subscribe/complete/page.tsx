@@ -5,21 +5,17 @@ import { useSearchParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { api } from '@/lib/api'
 import { useCountries } from '@/hooks/useCountries'
-import { MOCK_INDICATOR_CATEGORIES, COUNTRIES } from '@/lib/mock-data'
+import { MOCK_INDICATOR_CATEGORIES } from '@/lib/mock-data'
 import type { ImpactLevel, IndicatorCategorySelection } from '@/types'
 
-// 형식: "INFLATION:HIGH:US-KR,EMPLOYMENT:MEDIUM:US"
 function parseCategoriesParam(raw: string): IndicatorCategorySelection[] {
   if (!raw) return []
   return raw
     .split(',')
     .map((entry) => {
-      const parts = entry.split(':')
-      const code = parts[0]
-      const impact = parts[1] as ImpactLevel
-      const countryCodes = parts[2] ? parts[2].split('-') : []
+      const [code, impact] = entry.split(':')
       if (!code || !impact) return null
-      return { code, impact, countryCodes }
+      return { code, impact: impact as ImpactLevel }
     })
     .filter((x): x is IndicatorCategorySelection => x !== null)
 }
@@ -76,9 +72,7 @@ function CompleteContent() {
   }
 
   const googleCalendarUrl = `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(calendarUrl)}`
-  const categoriesParam = selectedCategories
-    .map((s) => `${s.code}:${s.impact}:${s.countryCodes.join('-')}`)
-    .join(',')
+  const categoriesParam = selectedCategories.map((s) => `${s.code}:${s.impact}`).join(',')
   const editUrl = `/subscribe?id=${id}&email=${encodeURIComponent(email)}&countries=${countryCodes.join(',')}${categoriesParam ? `&categories=${categoriesParam}` : ''}`
 
   return (
@@ -108,24 +102,19 @@ function CompleteContent() {
         {selectedCategories.length === 0 ? (
           <p className="text-sm text-zinc-400">휴장일만 구독</p>
         ) : (
-          <div className="space-y-2">
+          <div className="flex flex-wrap gap-2">
             {selectedCategories.map((sel) => {
               const cat = MOCK_INDICATOR_CATEGORIES.find((c) => c.code === sel.code)
-              const catCountries = COUNTRIES.filter((c) => sel.countryCodes.includes(c.code))
               return (
-                <div key={sel.code} className="flex flex-wrap items-center gap-1.5">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-sm text-emerald-700">
-                    {cat?.icon} {cat?.name ?? sel.code}
-                    <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-xs">
-                      {IMPACT_LABEL[sel.impact]}
-                    </span>
+                <span
+                  key={sel.code}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-sm text-emerald-700"
+                >
+                  {cat?.icon} {cat?.name ?? sel.code}
+                  <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-xs">
+                    {IMPACT_LABEL[sel.impact]}
                   </span>
-                  {catCountries.length > 0 && (
-                    <span className="text-xs text-zinc-400">
-                      {catCountries.map((c) => `${c.flag} ${c.code}`).join(' ')}
-                    </span>
-                  )}
-                </div>
+                </span>
               )
             })}
           </div>

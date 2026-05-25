@@ -162,10 +162,9 @@ MONETARY_POLICY, INFLATION, EMPLOYMENT, GROWTH, LEADING, HOUSING
 | subscription_id | BIGINT FK | | |
 | indicator_category | VARCHAR(30) | | MONETARY_POLICY / INFLATION / … |
 | impact | VARCHAR(10) | MEDIUM | 카테고리별 중요도 필터 (HIGH / MEDIUM / LOW) |
-| country_codes | VARCHAR(200) | NULL | 적용 국가 코드 (쉼표구분, NULL = 구독 국가 전체) |
 
 > `impact: MEDIUM` = HIGH + MEDIUM 이상 포함.
-> `country_codes: NULL` = 구독한 모든 국가에 적용.
+> 카테고리는 구독한 모든 국가에 일괄 적용.
 
 ---
 
@@ -192,15 +191,12 @@ Body: {
   "email": "user@example.com",
   "countryCodes": ["KR", "US"],
   "indicatorCategories": [                         ← 신규 (빈 배열 허용)
-    { "code": "INFLATION", "impact": "HIGH", "countryCodes": ["US"] },
-    { "code": "EMPLOYMENT", "impact": "MEDIUM", "countryCodes": ["KR", "US"] }
+    { "code": "INFLATION", "impact": "HIGH" },
+    { "code": "EMPLOYMENT", "impact": "MEDIUM" }
   ]
 }
 Response: { "id": 1, "calendarUrl": "webcal://..." }
 ```
-
-> `indicatorCategories[].countryCodes`: 해당 카테고리를 적용할 국가 코드 목록.
-> 생략하거나 빈 배열이면 구독 국가 전체 적용 (서버 측에서 NULL 저장).
 
 ### 구독 수정 — Body 확장
 
@@ -209,7 +205,7 @@ PUT /api/subscriptions/{id}
 Body: {
   "countryCodes": ["KR", "US", "JP"],
   "indicatorCategories": [
-    { "code": "INFLATION", "impact": "HIGH", "countryCodes": ["US"] }
+    { "code": "INFLATION", "impact": "HIGH" }
   ]
 }
 ```
@@ -223,8 +219,8 @@ Response: {
   "email": "...",
   "countryCodes": ["KR", "US"],
   "indicatorCategories": [
-    { "code": "INFLATION", "impact": "HIGH", "countryCodes": ["US"] },
-    { "code": "EMPLOYMENT", "impact": "MEDIUM", "countryCodes": ["KR", "US"] }
+    { "code": "INFLATION", "impact": "HIGH" },
+    { "code": "EMPLOYMENT", "impact": "MEDIUM" }
   ],
   "calendarUrl": "..."
 }
@@ -316,4 +312,4 @@ Params: from={YYYY-MM-DD}, to={YYYY-MM-DD}, country={code}
 - 기업 실적 (Earnings) — Phase 3
 - 경제지표 Push / Email 알림
 - 지표별 상세 페이지 (actual 히스토리, 차트)
-- 카테고리별 국가 필터는 Phase 2에 포함 (단, 카테고리×국가 조합별 별도 impact 설정은 제외)
+- 국가별 개별 카테고리 설정 (전체 구독 단위로 단순화)
