@@ -18,9 +18,23 @@ export interface Country {
   flag: string;
 }
 
+export type ImpactLevel = 'HIGH' | 'MEDIUM' | 'LOW';
+
+export interface IndicatorCategory {
+  code: string;
+  name: string;
+  sampleIndicators: string[];
+}
+
+export interface IndicatorCategorySelection {
+  code: string;
+  impact: ImpactLevel;
+}
+
 export interface Subscription {
   id: number;
   email: string;
   countryCodes: string[];
+  indicatorCategories: IndicatorCategorySelection[];
   calendarUrl: string;
 }

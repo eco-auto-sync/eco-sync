@@ -3,7 +3,6 @@
 import { useState, useEffect, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import CountryCard from '@/components/ui/CountryCard'
-import { api } from '@/lib/api'
 import { useCountries } from '@/hooks/useCountries'
 
 function SubscribeContent() {
@@ -13,13 +12,12 @@ function SubscribeContent() {
   const editId = params.get('id') ? Number(params.get('id')) : null
   const editEmail = params.get('email') ?? ''
   const editCountries = params.get('countries')?.split(',').filter(Boolean) ?? []
+  const editCategories = params.get('categories') ?? ''
 
   const { countries, loading: countriesLoading } = useCountries()
   const [email, setEmail] = useState(editEmail)
   const [selected, setSelected] = useState<string[]>(editCountries)
   const [emailError, setEmailError] = useState('')
-  const [submitting, setSubmitting] = useState(false)
-  const [error, setError] = useState('')
 
   useEffect(() => {
     if (editEmail) setEmail(editEmail)
@@ -36,7 +34,7 @@ function SubscribeContent() {
     )
   }
 
-  async function handleSubmit(e: React.FormEvent) {
+  function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       setEmailError('올바른 이메일 주소를 입력해주세요.')
@@ -44,50 +42,26 @@ function SubscribeContent() {
     }
     if (selected.length === 0) return
 
-    setSubmitting(true)
-    setError('')
-
-    try {
-      let id: number
-      let calendarUrl: string
-
-      if (editId) {
-        const res = await api.put<{ id: number; calendarUrl: string }>(
-          `/api/subscriptions/${editId}`,
-          { countryCodes: selected },
-        )
-        id = res.id
-        calendarUrl = res.calendarUrl
-      } else {
-        const res = await api.post<{ id: number; calendarUrl: string }>('/api/subscriptions', {
-          email,
-          countryCodes: selected,
-        })
-        id = res.id
-        calendarUrl = res.calendarUrl
-      }
-
-      router.push(
-        `/subscribe/complete?id=${id}&email=${encodeURIComponent(email)}&countries=${selected.join(',')}&calendarUrl=${encodeURIComponent(calendarUrl)}`,
-      )
-    } catch {
-      setError('구독 처리 중 오류가 발생했어요. 다시 시도해주세요.')
-    } finally {
-      setSubmitting(false)
-    }
+    const query = new URLSearchParams({
+      email,
+      countries: selected.join(','),
+      ...(editId ? { id: String(editId) } : {}),
+      ...(editCategories ? { categories: editCategories } : {}),
+    })
+    router.push(`/subscribe/indicators?${query}`)
   }
 
-  const canSubmit = email.length > 0 && selected.length > 0 && !submitting
+  const canSubmit = email.length > 0 && selected.length > 0
 
   return (
     <main className="mx-auto w-full max-w-2xl px-6 py-16">
       <h1 className="text-3xl font-bold text-zinc-900">
-        {editId ? '구독 수정' : '국가 선택'}
+        {editId ? '구독 수정 — 국가' : '국가 선택'}
       </h1>
       <p className="mt-2 text-zinc-500">
         {editId
-          ? '구독 국가를 변경하면 캘린더가 자동으로 업데이트돼요.'
-          : '이메일과 관심 국가를 선택하면 ICS 캘린더 URL을 발급해드려요.'}
+          ? '구독 국가를 변경한 뒤 다음 단계에서 경제지표를 설정해요.'
+          : '이메일과 관심 국가를 선택하면 다음 단계에서 경제지표를 설정할 수 있어요.'}
       </p>
 
       <form onSubmit={handleSubmit} className="mt-10 space-y-8">
@@ -142,14 +116,12 @@ function SubscribeContent() {
           )}
         </div>
 
-        {error && <p className="text-sm text-red-500">{error}</p>}
-
         <button
           type="submit"
           disabled={!canSubmit}
           className="w-full rounded-full bg-zinc-900 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-40"
         >
-          {submitting ? '처리 중...' : editId ? '구독 수정하기' : '구독 URL 발급받기'}
+          다음 — 경제지표 선택
         </button>
       </form>
     </main>

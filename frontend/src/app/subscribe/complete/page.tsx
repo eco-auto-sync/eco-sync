@@ -5,6 +5,26 @@ import { useSearchParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { api } from '@/lib/api'
 import { useCountries } from '@/hooks/useCountries'
+import { MOCK_INDICATOR_CATEGORIES } from '@/lib/mock-data'
+import type { ImpactLevel, IndicatorCategorySelection } from '@/types'
+
+function parseCategoriesParam(raw: string): IndicatorCategorySelection[] {
+  if (!raw) return []
+  return raw
+    .split(',')
+    .map((entry) => {
+      const [code, impact] = entry.split(':')
+      if (!code || !impact) return null
+      return { code, impact: impact as ImpactLevel }
+    })
+    .filter((x): x is IndicatorCategorySelection => x !== null)
+}
+
+const IMPACT_LABEL: Record<ImpactLevel, string> = {
+  HIGH: 'High만',
+  MEDIUM: 'High+Medium',
+  LOW: '전체',
+}
 
 function CompleteContent() {
   const params = useSearchParams()
@@ -14,6 +34,7 @@ function CompleteContent() {
   const email = params.get('email') ?? ''
   const countryCodes = (params.get('countries') ?? '').split(',').filter(Boolean)
   const calendarUrl = params.get('calendarUrl') ?? ''
+  const selectedCategories = parseCategoriesParam(params.get('categories') ?? '')
 
   const { countries } = useCountries()
   const [copied, setCopied] = useState(false)
@@ -51,7 +72,8 @@ function CompleteContent() {
   }
 
   const googleCalendarUrl = `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(calendarUrl)}`
-  const editUrl = `/subscribe?id=${id}&email=${encodeURIComponent(email)}&countries=${countryCodes.join(',')}`
+  const categoriesParam = selectedCategories.map((s) => `${s.code}:${s.impact}`).join(',')
+  const editUrl = `/subscribe?id=${id}&email=${encodeURIComponent(email)}&countries=${countryCodes.join(',')}${categoriesParam ? `&categories=${categoriesParam}` : ''}`
 
   return (
     <main className="mx-auto w-full max-w-2xl px-6 py-16">
@@ -75,6 +97,28 @@ function CompleteContent() {
             </span>
           ))}
         </div>
+
+        <p className="mb-2 mt-6 text-sm font-medium text-zinc-700">경제지표</p>
+        {selectedCategories.length === 0 ? (
+          <p className="text-sm text-zinc-400">휴장일만 구독</p>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {selectedCategories.map((sel) => {
+              const cat = MOCK_INDICATOR_CATEGORIES.find((c) => c.code === sel.code)
+              return (
+                <span
+                  key={sel.code}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-sm text-emerald-700"
+                >
+                  {cat?.icon} {cat?.name ?? sel.code}
+                  <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-xs">
+                    {IMPACT_LABEL[sel.impact]}
+                  </span>
+                </span>
+              )
+            })}
+          </div>
+        )}
 
         <p className="mb-2 mt-6 text-sm font-medium text-zinc-700">캘린더 구독 URL</p>
         <div className="flex items-stretch gap-2">

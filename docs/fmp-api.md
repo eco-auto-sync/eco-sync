@@ -101,9 +101,70 @@ FMP API는 국가 단위가 아닌 거래소 단위로 동작. 사용자에게 �
 
 ---
 
-## Phase 2 — 경제지표 (예정)
+## Phase 2 — 경제지표
 
-추후 조사 필요. FMP의 Economic Calendar API 활용 예정.
+### 경제지표 발표 일정 조회
+
+```
+GET https://financialmodelingprep.com/stable/economic-calendar
+```
+
+**파라미터**
+
+| 파라미터 | 타입 | 필수 | 유료 | 예시 | 설명 |
+|---|---|---|---|---|---|
+| `country` | string | | | `US` | 국가 코드 (생략 시 전체) |
+| `from` | date | | ✅ | `2026-01-01` | 조회 시작일 |
+| `to` | date | | ✅ | `2026-04-01` | 조회 종료일 |
+
+> `from` / `to`는 Starter 플랜 이상에서만 사용 가능. 최대 범위 90일.
+> 무료 플랜에서는 `country`만 사용 가능 (반환 범위 미정).
+
+**응답 예시**
+
+```json
+[
+  {
+    "date": "2026-04-08 23:50:00",
+    "country": "JP",
+    "event": "Foreign Bond Investment (Apr/04)",
+    "currency": "JPY",
+    "previous": -945.4,
+    "estimate": null,
+    "actual": -2462.4,
+    "change": -1516.9,
+    "impact": "Low",
+    "changePercentage": -160.434,
+    "unit": null
+  }
+]
+```
+
+**응답 필드 설명**
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| `date` | string | 발표 날짜+시각 (`YYYY-MM-DD HH:mm:ss`, UTC) |
+| `country` | string | 국가 코드 (`US`, `JP`, `KR` 등) |
+| `event` | string | 지표명 |
+| `currency` | string | 통화 코드 (`USD`, `JPY` 등) |
+| `previous` | number \| null | 직전 발표값 |
+| `estimate` | number \| null | 예측값 (내부 컬럼명: `forecast`) |
+| `actual` | number \| null | 실제 발표값 (발표 전 `null`) |
+| `change` | number \| null | 이전값 대비 변화량 |
+| `impact` | string | **중요도**: `"High"` / `"Medium"` / `"Low"` (파스칼 케이스) |
+| `changePercentage` | number \| null | 변화율 (%) |
+| `unit` | string \| null | 단위 (`%`, `B USD`, `K` 등) |
+
+**중요도(impact) 내부 매핑**
+
+| FMP 값 | 내부 Enum |
+|---|---|
+| `"High"` | `HIGH` |
+| `"Medium"` | `MEDIUM` |
+| `"Low"` | `LOW` |
+
+---
 
 ## Phase 3 — 기업 실적 (예정)
 
