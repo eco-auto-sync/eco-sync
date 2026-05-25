@@ -29,6 +29,7 @@ export interface IndicatorCategory {
 export interface IndicatorCategorySelection {
   code: string;
   impact: ImpactLevel;
+  countryCodes: string[]; // 구독 국가 전체 선택 시 전체 코드 배열
 }
 
 export interface Subscription {

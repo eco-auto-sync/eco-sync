@@ -4,23 +4,30 @@ import { useState, useEffect, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import IndicatorCategoryCard from '@/components/ui/IndicatorCategoryCard'
 import { api } from '@/lib/api'
-import { MOCK_INDICATOR_CATEGORIES } from '@/lib/mock-data'
+import { MOCK_INDICATOR_CATEGORIES, COUNTRIES } from '@/lib/mock-data'
 import type { ImpactLevel, IndicatorCategorySelection } from '@/types'
 
-function parseCategoriesParam(raw: string): IndicatorCategorySelection[] {
+// URL 인코딩: "INFLATION:HIGH:US-KR,EMPLOYMENT:MEDIUM:US"
+function parseCategoriesParam(
+  raw: string,
+  fallbackCountryCodes: string[],
+): IndicatorCategorySelection[] {
   if (!raw) return []
   return raw
     .split(',')
     .map((entry) => {
-      const [code, impact] = entry.split(':')
+      const parts = entry.split(':')
+      const code = parts[0]
+      const impact = parts[1] as ImpactLevel
+      const countries = parts[2] ? parts[2].split('-') : fallbackCountryCodes
       if (!code || !impact) return null
-      return { code, impact: impact as ImpactLevel }
+      return { code, impact, countryCodes: countries }
     })
     .filter((x): x is IndicatorCategorySelection => x !== null)
 }
 
 function serializeCategoriesParam(selections: IndicatorCategorySelection[]): string {
-  return selections.map((s) => `${s.code}:${s.impact}`).join(',')
+  return selections.map((s) => `${s.code}:${s.impact}:${s.countryCodes.join('-')}`).join(',')
 }
 
 function IndicatorsContent() {
@@ -30,7 +37,12 @@ function IndicatorsContent() {
   const editId = params.get('id') ? Number(params.get('id')) : null
   const email = params.get('email') ?? ''
   const countryCodes = (params.get('countries') ?? '').split(',').filter(Boolean)
-  const initialCategories = parseCategoriesParam(params.get('categories') ?? '')
+  const initialCategories = parseCategoriesParam(
+    params.get('categories') ?? '',
+    countryCodes,
+  )
+
+  const availableCountries = COUNTRIES.filter((c) => countryCodes.includes(c.code))
 
   const [selections, setSelections] = useState<IndicatorCategorySelection[]>(initialCategories)
   const [submitting, setSubmitting] = useState(false)
@@ -48,17 +60,25 @@ function IndicatorsContent() {
     return selections.find((s) => s.code === code)?.impact ?? 'MEDIUM'
   }
 
+  function getCountryCodes(code: string): string[] {
+    return selections.find((s) => s.code === code)?.countryCodes ?? countryCodes
+  }
+
   function toggleCategory(code: string) {
     setSelections((prev) => {
       if (prev.some((s) => s.code === code)) {
         return prev.filter((s) => s.code !== code)
       }
-      return [...prev, { code, impact: 'MEDIUM' }]
+      return [...prev, { code, impact: 'MEDIUM', countryCodes }]
     })
   }
 
   function setImpact(code: string, impact: ImpactLevel) {
     setSelections((prev) => prev.map((s) => (s.code === code ? { ...s, impact } : s)))
+  }
+
+  function setCategoryCodes(code: string, codes: string[]) {
+    setSelections((prev) => prev.map((s) => (s.code === code ? { ...s, countryCodes: codes } : s)))
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -70,10 +90,16 @@ function IndicatorsContent() {
       let id: number
       let calendarUrl: string
 
+      const indicatorCategories = selections.map((s) => ({
+        code: s.code,
+        impact: s.impact,
+        countryCodes: s.countryCodes,
+      }))
+
       if (editId) {
         const res = await api.put<{ id: number; calendarUrl: string }>(
           `/api/subscriptions/${editId}`,
-          { countryCodes, indicatorCategories: selections },
+          { countryCodes, indicatorCategories },
         )
         id = res.id
         calendarUrl = res.calendarUrl
@@ -81,7 +107,7 @@ function IndicatorsContent() {
         const res = await api.post<{ id: number; calendarUrl: string }>('/api/subscriptions', {
           email,
           countryCodes,
-          indicatorCategories: selections,
+          indicatorCategories,
         })
         id = res.id
         calendarUrl = res.calendarUrl
@@ -145,8 +171,11 @@ function IndicatorsContent() {
                 category={cat}
                 selected={isSelected(cat.code)}
                 impact={getImpact(cat.code)}
+                selectedCountryCodes={getCountryCodes(cat.code)}
+                availableCountries={availableCountries}
                 onToggle={() => toggleCategory(cat.code)}
                 onImpactChange={(impact) => setImpact(cat.code, impact)}
+                onCountryCodesChange={(codes) => setCategoryCodes(cat.code, codes)}
               />
             ))}
           </div>
