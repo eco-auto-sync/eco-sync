@@ -6,3 +6,5 @@ spring:
       - classpath:${spring.profiles.active}/server.yaml
       - classpath:${spring.profiles.active}/database.yaml
       - classpath:${spring.profiles.active}/logging.yaml
+      - classpath:${spring.profiles.active}/batch.yaml
+      - classpath:${spring.profiles.active}/fmp.yaml

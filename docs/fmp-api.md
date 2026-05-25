@@ -88,12 +88,12 @@ FMP API는 국가 단위가 아닌 거래소 단위로 동작. 사용자에게 �
 
 | 국가 | 거래소 코드 | 거래소명 |
 |---|---|---|
-| 한국 | KRX | Korea Exchange |
+| 한국 | KSC | Korea Stock Exchange |
 | 미국 | NYSE | New York Stock Exchange |
 | 미국 | NASDAQ | NASDAQ |
 | 일본 | JPX | Japan Exchange Group |
-| 중국 | SHSE | Shanghai Stock Exchange |
-| 홍콩 | HKEX | Hong Kong Exchanges |
+| 중국 | SHH | Shanghai Stock Exchange |
+| 홍콩 | HKSE | Hong Kong Exchanges |
 | 유럽(독) | XETRA | Deutsche Boerse |
 | 영국 | LSE | London Stock Exchange |
 
