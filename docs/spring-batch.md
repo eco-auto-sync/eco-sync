@@ -1,4 +1,4 @@
-# Spring Batch 개념 정리 (5.x / Spring Boot 4.x 기준)
+# Spring Batch 개념 정리 (6.x / Spring Boot 4.x 기준)
 
 ## 핵심 구조 한눈에 보기
 
@@ -164,45 +164,128 @@ public class HolidayItemWriter implements ItemWriter<List<EconomicEvent>> {
 
 ---
 
-## JobRepository & JobLauncher
+## JobRepository & JobOperator
 
 ### JobRepository
 
-Job/Step 실행 이력을 DB에 저장. Spring Boot가 자동 구성.
+Job/Step 실행 이력을 DB에 저장.
 
-**Batch 메타테이블** (Spring Batch가 자동 생성):
-```
-BATCH_JOB_INSTANCE       — Job + 파라미터 조합 이력
-BATCH_JOB_EXECUTION      — 실제 실행 기록 (상태, 시작/종료 시각)
-BATCH_JOB_EXECUTION_PARAMS — 실행 파라미터
-BATCH_STEP_EXECUTION     — Step별 실행 기록
-```
+**Spring Boot 4.x에서는 자동 구성이 제거됨** → `@EnableBatchProcessing` + `@EnableJdbcJobRepository`를 반드시 명시해야 함:
 
-`application.yaml`에서 자동 생성 설정:
-```yaml
-spring:
-  batch:
-    jdbc:
-      initialize-schema: always   # 로컬/개발
-      # initialize-schema: never  # 운영 (DDL 직접 관리)
+```java
+@Configuration
+@EnableBatchProcessing
+@EnableJdbcJobRepository          // dataSource 빈을 자동으로 찾아 사용
+public class BatchConfig {
+}
 ```
 
-### JobLauncher
+`@EnableJdbcJobRepository` 없이 `@EnableBatchProcessing`만 사용하면 `ResourcelessJobRepository`(in-memory)가 기본 적용되어 **DB에 아무것도 저장되지 않음**.
 
-Job을 실행하는 컴포넌트. Spring Boot가 자동 구성.
+`initialize-schema` 옵션:
+
+| 값 | 동작 |
+|---|---|
+| `always` | 시작 시마다 배치 메타 테이블 DDL 강제 실행 |
+| `embedded` | H2 등 임베디드 DB일 때만 DDL 실행 (Spring Boot 기본값) |
+| `never` | DDL 실행 안 함 — 테이블을 직접 관리할 때 사용 |
+
+이 프로젝트는 `never` + `01_schema.sql` 직접 관리.
+
+---
+
+### Batch 메타 테이블 구조
+
+Spring Batch가 실행 이력을 저장하는 9개 테이블. 테이블명 앞에 기본 prefix `BATCH_`가 붙음.
+
+```
+BATCH_JOB_INSTANCE
+BATCH_JOB_EXECUTION          ─┐
+BATCH_JOB_EXECUTION_PARAMS    ├─ JOB_INSTANCE_ID FK
+BATCH_JOB_EXECUTION_CONTEXT  ─┘
+BATCH_STEP_EXECUTION          ─┐
+BATCH_STEP_EXECUTION_CONTEXT  ─┘─ JOB_EXECUTION_ID FK
+
+BATCH_JOB_INSTANCE_SEQ       — JOB_INSTANCE_ID 채번
+BATCH_JOB_EXECUTION_SEQ      — JOB_EXECUTION_ID 채번
+BATCH_STEP_EXECUTION_SEQ     — STEP_EXECUTION_ID 채번
+```
+
+**BATCH_JOB_INSTANCE**
+
+`Job 이름 + JobParameters` 조합의 논리적 실행 단위. 동일 파라미터로는 재실행 불가.
+
+| 컬럼 | 설명 |
+|---|---|
+| JOB_INSTANCE_ID | PK |
+| JOB_NAME | Job 이름 (`"holidayCollectionJob"`) |
+| JOB_KEY | JobParameters를 해시한 값. JOB_NAME + JOB_KEY가 UNIQUE |
+
+**BATCH_JOB_EXECUTION**
+
+JobInstance의 실제 실행 1회 기록. FAILED → 재시도 시 새 row 생성.
+
+| 컬럼 | 설명 |
+|---|---|
+| JOB_EXECUTION_ID | PK |
+| JOB_INSTANCE_ID | FK |
+| STATUS | `STARTED`, `COMPLETED`, `FAILED`, `STOPPED` |
+| START_TIME / END_TIME | 실행 시작·종료 시각 |
+| EXIT_CODE | `COMPLETED`, `FAILED` 등 |
+| EXIT_MESSAGE | 실패 시 스택트레이스 일부 |
+
+**BATCH_JOB_EXECUTION_PARAMS**
+
+실행 시 넘긴 JobParameters 저장. 파라미터별 1 row.
+
+| 컬럼 | 설명 |
+|---|---|
+| PARAMETER_NAME | 파라미터 키 (`"runAt"`) |
+| PARAMETER_TYPE | 타입 (`"java.time.LocalDateTime"`) |
+| PARAMETER_VALUE | 값 |
+| IDENTIFYING | `Y` = JobInstance 식별에 사용, `N` = 비식별 |
+
+**BATCH_STEP_EXECUTION**
+
+Step별 실행 기록. chunk 처리 통계 포함.
+
+| 컬럼 | 설명 |
+|---|---|
+| STEP_EXECUTION_ID | PK |
+| JOB_EXECUTION_ID | FK |
+| STEP_NAME | Step 이름 (`"holidayCollectionStep"`) |
+| READ_COUNT | ItemReader가 읽은 총 건수 |
+| WRITE_COUNT | ItemWriter가 쓴 총 건수 |
+| COMMIT_COUNT | 커밋 횟수 |
+| ROLLBACK_COUNT | 롤백 횟수 |
+| STATUS / EXIT_CODE | 실행 결과 |
+
+**BATCH_JOB_EXECUTION_CONTEXT / BATCH_STEP_EXECUTION_CONTEXT**
+
+Job·Step 실행 중간 상태를 직렬화해서 저장. 재시작 시 중단 지점부터 이어서 실행하는 데 사용.
+
+**SEQ 테이블 3개**
+
+MySQL에는 `AUTO_INCREMENT`가 있지만 Spring Batch는 DB 독립적인 채번 방식을 사용. ID=0으로 초기화 후 UPDATE로 채번.
+
+---
+
+### JobOperator
+
+Job을 실행하는 컴포넌트. `@EnableBatchProcessing`이 자동 등록. `JobLauncher`는 6.x에서 deprecated.
 
 ```java
 @RequiredArgsConstructor
 public class HolidayCollectionJobConfig {
 
-    private final JobLauncher jobLauncher;
+    private final JobOperator jobOperator;
     private final Job holidayCollectionJob;
 
     public void run() throws Exception {
         JobParameters params = new JobParametersBuilder()
                 .addLocalDateTime("runAt", LocalDateTime.now())
                 .toJobParameters();
-        jobLauncher.run(holidayCollectionJob, params);
+        jobOperator.start(holidayCollectionJob, params);
     }
 }
 ```
@@ -222,16 +305,20 @@ public void scheduleHolidayCollection() throws Exception {
 
 ---
 
-## Spring Batch 4.x → 5.x 주요 변경점
+## Spring Batch 버전별 주요 변경점
 
-| 항목 | 4.x | 5.x |
-|---|---|---|
-| Job 생성 | `jobBuilderFactory.get("name")` | `new JobBuilder("name", jobRepository)` |
-| Step 생성 | `stepBuilderFactory.get("name")` | `new StepBuilder("name", jobRepository)` |
-| `@EnableBatchProcessing` | 필요 | Spring Boot 사용 시 불필요 (자동 구성) |
-| Writer 파라미터 | `List<T>` | `Chunk<? extends T>` |
-| `JobBuilderFactory` | 있음 | **삭제됨** |
-| `StepBuilderFactory` | 있음 | **삭제됨** |
+| 항목 | 4.x | 5.x | 6.x (현재) |
+|---|---|---|---|
+| Job 생성 | `jobBuilderFactory.get("name")` | `new JobBuilder("name", repo)` | 동일 |
+| Step 생성 | `stepBuilderFactory.get("name")` | `new StepBuilder("name", repo)` | 동일 |
+| chunk 설정 | `chunk(n, txManager)` | `chunk(n, txManager)` | `chunk(n).transactionManager(txManager)` |
+| `@EnableBatchProcessing` | 필요 | Spring Boot가 자동 구성 | **다시 필요** (Spring Boot 4에서 자동 구성 제거) |
+| JDBC 저장소 활성화 | — | 자동 | `@EnableJdbcJobRepository` 명시 필요 |
+| Job 실행 | `JobLauncher.run()` | `JobLauncher.run()` | `JobOperator.start()` (JobLauncher deprecated) |
+| 패키지 | `org.springframework.batch.core.*` | 동일 | `org.springframework.batch.core.job.*` 등 재편 |
+| `JobBuilderFactory` | 있음 | **삭제됨** | — |
+| `StepBuilderFactory` | 있음 | **삭제됨** | — |
+| Writer 파라미터 | `List<T>` | `Chunk<? extends T>` | 동일 |
 
 ---
 
@@ -240,7 +327,7 @@ public void scheduleHolidayCollection() throws Exception {
 ```
 @Scheduled / POST /jobs/holiday
         ↓
-JobLauncher.run(holidayCollectionJob, params)
+JobOperator.start(holidayCollectionJob, params)
         ↓
 HolidayCollectionJob
   └── HolidayCollectionStep (chunk=1)
