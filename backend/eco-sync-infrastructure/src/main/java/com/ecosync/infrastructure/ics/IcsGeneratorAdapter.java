@@ -31,8 +31,14 @@ public class IcsGeneratorAdapter implements IcsGeneratorPort {
         for (EconomicEvent event : events) {
             try {
                 Date date = new Date(event.getEventDate().format(BASIC_DATE));
-                VEvent vEvent = new VEvent(date, event.getTitle());
+                String summary = "[%s] %s (%s)".formatted(
+                        event.getCountryCode(), event.getTitle(), event.getCategory().name());
+                String description = "국가: %s\n제목: %s\n거래소: %s\n유형: %s".formatted(
+                        event.getCountryCode(), event.getTitle(),
+                        event.getExchange(), event.getCategory().name());
+                VEvent vEvent = new VEvent(date, summary);
                 vEvent.getProperties().add(new Uid(event.getUid()));
+                vEvent.getProperties().add(new Description(description));
                 calendar.getComponents().add(vEvent);
             } catch (Exception e) {
                 throw new EcoSyncException(ErrorCode.CALENDAR_GENERATION_FAILED);
