@@ -154,6 +154,8 @@ MONETARY_POLICY, INFLATION, EMPLOYMENT, GROWTH, LEADING, HOUSING
 |---|---|---|
 | subscription_id | BIGINT FK | |
 | country_code | VARCHAR(10) | KR, US, JP … |
+| created_at | DATETIME | |
+| updated_at | DATETIME | |
 
 **`subscription_indicator_categories`** (신규 — Phase 2)
 
@@ -162,6 +164,8 @@ MONETARY_POLICY, INFLATION, EMPLOYMENT, GROWTH, LEADING, HOUSING
 | subscription_id | BIGINT FK | | |
 | indicator_category | VARCHAR(30) | | MONETARY_POLICY / INFLATION / … |
 | impact | VARCHAR(10) | MEDIUM | 카테고리별 중요도 필터 (HIGH / MEDIUM / LOW) |
+| created_at | DATETIME | | |
+| updated_at | DATETIME | | |
 
 > `impact: MEDIUM` = HIGH + MEDIUM 이상 포함.
 > 카테고리는 구독한 모든 국가에 일괄 적용.
