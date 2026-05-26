@@ -3,7 +3,7 @@ package com.ecosync.infrastructure.ics;
 import com.ecosync.application.exception.EcoSyncException;
 import com.ecosync.application.exception.ErrorCode;
 import com.ecosync.application.port.out.IcsGeneratorPort;
-import com.ecosync.domain.event.EconomicEvent;
+import com.ecosync.domain.event.MarketHoliday;
 import net.fortuna.ical4j.data.CalendarOutputter;
 import net.fortuna.ical4j.model.Calendar;
 import net.fortuna.ical4j.model.Date;
@@ -22,22 +22,20 @@ public class IcsGeneratorAdapter implements IcsGeneratorPort {
     private static final DateTimeFormatter BASIC_DATE = DateTimeFormatter.BASIC_ISO_DATE;
 
     @Override
-    public byte[] generate(List<EconomicEvent> events) {
+    public byte[] generate(List<MarketHoliday> holidays) {
         Calendar calendar = new Calendar();
         calendar.getProperties().add(new ProdId("-//EcoSync//EcoSync Calendar 1.0//EN"));
         calendar.getProperties().add(Version.VERSION_2_0);
         calendar.getProperties().add(CalScale.GREGORIAN);
 
-        for (EconomicEvent event : events) {
+        for (MarketHoliday holiday : holidays) {
             try {
-                Date date = new Date(event.getEventDate().format(BASIC_DATE));
-                String summary = "[%s] %s (%s)".formatted(
-                        event.getCountryCode(), event.getTitle(), event.getCategory().name());
-                String description = "국가: %s\n제목: %s\n거래소: %s\n유형: %s".formatted(
-                        event.getCountryCode(), event.getTitle(),
-                        event.getExchange(), event.getCategory().name());
+                Date date = new Date(holiday.getEventDate().format(BASIC_DATE));
+                String summary = "[%s] %s".formatted(holiday.getCountryCode(), holiday.getTitle());
+                String description = "국가: %s\n제목: %s\n거래소: %s".formatted(
+                        holiday.getCountryCode(), holiday.getTitle(), holiday.getExchange());
                 VEvent vEvent = new VEvent(date, summary);
-                vEvent.getProperties().add(new Uid(event.getUid()));
+                vEvent.getProperties().add(new Uid(holiday.getUid()));
                 vEvent.getProperties().add(new Description(description));
                 calendar.getComponents().add(vEvent);
             } catch (Exception e) {

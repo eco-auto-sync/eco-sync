@@ -8,11 +8,9 @@ import com.ecosync.application.port.in.GetCountriesUseCase;
 import com.ecosync.application.port.in.GetSubscriptionUseCase;
 import com.ecosync.application.port.in.UpdateSubscriptionUseCase;
 import com.ecosync.application.port.out.SubscriptionPort;
-import com.ecosync.domain.subscription.InterestType;
 import com.ecosync.domain.subscription.Country;
-import com.ecosync.domain.subscription.InterestType;
 import com.ecosync.domain.subscription.Subscription;
-import com.ecosync.domain.subscription.SubscriptionInterest;
+import com.ecosync.domain.subscription.SubscriptionCountry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -48,7 +46,7 @@ class SubscriptionServiceTest {
     private SubscriptionService sut;
 
     @Captor
-    private ArgumentCaptor<List<SubscriptionInterest>> interestsCaptor;
+    private ArgumentCaptor<List<SubscriptionCountry>> countriesCaptor;
 
     private static final String EMAIL = "test@example.com";
     private static final List<String> COUNTRY_CODES = List.of("KR", "US");
@@ -67,10 +65,10 @@ class SubscriptionServiceTest {
     class Create {
 
         @Test
-        @DisplayName("신규 이메일이면 구독을 생성하고 관심사를 저장한다")
-        void create_newEmail_savesSubscriptionAndInterests() {
+        @DisplayName("신규 이메일이면 구독을 생성하고 국가를 저장한다")
+        void create_newEmail_savesSubscriptionAndCountries() {
             // given
-            Command command = new Command(EMAIL, COUNTRY_CODES);
+            Command command = new Command(EMAIL, COUNTRY_CODES, List.of());
             Subscription savedSubscription = Subscription.builder()
                     .id(1L)
                     .email(EMAIL)
@@ -89,14 +87,14 @@ class SubscriptionServiceTest {
             assertThat(result.calendarUrl()).isEqualTo("http://localhost:8080/api/calendar/token-uuid/subscribe");
 
             then(subscriptionPort).should().save(any(Subscription.class));
-            then(subscriptionPort).should().saveInterests(any());
+            then(subscriptionPort).should().saveCountries(any());
         }
 
         @Test
-        @DisplayName("관심사는 요청한 국가 코드 수만큼 저장된다")
-        void create_savesInterestsMatchingCountryCodes() {
+        @DisplayName("국가는 요청한 국가 코드 수만큼 저장된다")
+        void create_savesCountriesMatchingCountryCodes() {
             // given
-            Command command = new Command(EMAIL, COUNTRY_CODES);
+            Command command = new Command(EMAIL, COUNTRY_CODES, List.of());
             Subscription savedSubscription = Subscription.builder()
                     .id(1L).email(EMAIL).calendarToken("token-uuid").build();
 
@@ -108,15 +106,15 @@ class SubscriptionServiceTest {
             sut.create(command);
 
             // then
-            then(subscriptionPort).should().saveInterests(interestsCaptor.capture());
-            assertThat(interestsCaptor.getValue()).hasSize(COUNTRY_CODES.size());
+            then(subscriptionPort).should().saveCountries(countriesCaptor.capture());
+            assertThat(countriesCaptor.getValue()).hasSize(COUNTRY_CODES.size());
         }
 
         @Test
         @DisplayName("이미 구독 중인 이메일이면 DUPLICATE_SUBSCRIPTION 예외를 던진다")
         void create_activeEmail_throwsDuplicateSubscription() {
             // given
-            Command command = new Command(EMAIL, COUNTRY_CODES);
+            Command command = new Command(EMAIL, COUNTRY_CODES, List.of());
             Subscription activeSubscription = Subscription.builder()
                     .id(1L).email(EMAIL).calendarToken("token-uuid").build();
 
@@ -133,10 +131,10 @@ class SubscriptionServiceTest {
         }
 
         @Test
-        @DisplayName("소프트딜리트된 구독이면 복원 후 관심사를 교체한다")
+        @DisplayName("소프트딜리트된 구독이면 복원 후 국가를 교체한다")
         void create_softDeletedEmail_restoresSubscription() {
             // given
-            Command command = new Command(EMAIL, COUNTRY_CODES);
+            Command command = new Command(EMAIL, COUNTRY_CODES, List.of());
             Subscription deletedSubscription = Subscription.builder()
                     .id(1L).email(EMAIL).calendarToken("token-uuid").build();
             deletedSubscription.softDelete();
@@ -155,15 +153,15 @@ class SubscriptionServiceTest {
             assertThat(deletedSubscription.isActive()).isTrue();
             assertThat(result.id()).isEqualTo(1L);
 
-            then(subscriptionPort).should().softDeleteInterestsBySubscriptionId(1L);
-            then(subscriptionPort).should().saveInterests(any());
+            then(subscriptionPort).should().deleteCountriesBySubscriptionId(1L);
+            then(subscriptionPort).should().saveCountries(any());
         }
 
         @Test
         @DisplayName("지원하지 않는 국가 코드가 포함되면 UNSUPPORTED_COUNTRY 예외를 던진다")
         void create_unsupportedCountryCode_throwsUnsupportedCountry() {
             // given
-            Command command = new Command(EMAIL, List.of("KR", "XX"));
+            Command command = new Command(EMAIL, List.of("KR", "XX"), List.of());
 
             given(getCountriesUseCase.getCountries()).willReturn(SUPPORTED_COUNTRIES);
 
@@ -238,10 +236,10 @@ class SubscriptionServiceTest {
     class Update {
 
         @Test
-        @DisplayName("활성 구독이 있으면 관심사를 교체하고 결과를 반환한다")
-        void update_activeSubscription_replacesInterests() {
+        @DisplayName("활성 구독이 있으면 국가를 교체하고 결과를 반환한다")
+        void update_activeSubscription_replacesCountries() {
             // given
-            UpdateSubscriptionUseCase.Command command = new UpdateSubscriptionUseCase.Command(1L, COUNTRY_CODES);
+            UpdateSubscriptionUseCase.Command command = new UpdateSubscriptionUseCase.Command(1L, COUNTRY_CODES, List.of());
             Subscription subscription = Subscription.builder()
                     .id(1L).email(EMAIL).calendarToken("token-uuid").build();
 
@@ -255,15 +253,15 @@ class SubscriptionServiceTest {
             assertThat(result.id()).isEqualTo(1L);
             assertThat(result.calendarUrl()).isEqualTo("http://localhost:8080/api/calendar/token-uuid/subscribe");
 
-            then(subscriptionPort).should().softDeleteInterestsBySubscriptionId(1L);
-            then(subscriptionPort).should().saveInterests(any());
+            then(subscriptionPort).should().deleteCountriesBySubscriptionId(1L);
+            then(subscriptionPort).should().saveCountries(any());
         }
 
         @Test
-        @DisplayName("관심사는 요청한 국가 코드 수만큼 저장된다")
-        void update_savesInterestsMatchingCountryCodes() {
+        @DisplayName("국가는 요청한 국가 코드 수만큼 저장된다")
+        void update_savesCountriesMatchingCountryCodes() {
             // given
-            UpdateSubscriptionUseCase.Command command = new UpdateSubscriptionUseCase.Command(1L, COUNTRY_CODES);
+            UpdateSubscriptionUseCase.Command command = new UpdateSubscriptionUseCase.Command(1L, COUNTRY_CODES, List.of());
             Subscription subscription = Subscription.builder()
                     .id(1L).email(EMAIL).calendarToken("token-uuid").build();
 
@@ -274,15 +272,15 @@ class SubscriptionServiceTest {
             sut.update(command);
 
             // then
-            then(subscriptionPort).should().saveInterests(interestsCaptor.capture());
-            assertThat(interestsCaptor.getValue()).hasSize(COUNTRY_CODES.size());
+            then(subscriptionPort).should().saveCountries(countriesCaptor.capture());
+            assertThat(countriesCaptor.getValue()).hasSize(COUNTRY_CODES.size());
         }
 
         @Test
         @DisplayName("구독이 없으면 SUBSCRIPTION_NOT_FOUND 예외를 던진다")
         void update_notFound_throwsSubscriptionNotFound() {
             // given
-            UpdateSubscriptionUseCase.Command command = new UpdateSubscriptionUseCase.Command(1L, COUNTRY_CODES);
+            UpdateSubscriptionUseCase.Command command = new UpdateSubscriptionUseCase.Command(1L, COUNTRY_CODES, List.of());
 
             given(getCountriesUseCase.getCountries()).willReturn(SUPPORTED_COUNTRIES);
             given(subscriptionPort.findById(1L)).willReturn(Optional.empty());
@@ -293,14 +291,14 @@ class SubscriptionServiceTest {
                     .extracting(e -> ((EcoSyncException) e).getErrorCode())
                     .isEqualTo(ErrorCode.SUBSCRIPTION_NOT_FOUND);
 
-            then(subscriptionPort).should(never()).saveInterests(any());
+            then(subscriptionPort).should(never()).saveCountries(any());
         }
 
         @Test
         @DisplayName("소프트딜리트된 구독이면 SUBSCRIPTION_NOT_FOUND 예외를 던진다")
         void update_softDeletedSubscription_throwsSubscriptionNotFound() {
             // given
-            UpdateSubscriptionUseCase.Command command = new UpdateSubscriptionUseCase.Command(1L, COUNTRY_CODES);
+            UpdateSubscriptionUseCase.Command command = new UpdateSubscriptionUseCase.Command(1L, COUNTRY_CODES, List.of());
             Subscription deletedSubscription = Subscription.builder()
                     .id(1L).email(EMAIL).calendarToken("token-uuid").build();
             deletedSubscription.softDelete();
@@ -314,14 +312,14 @@ class SubscriptionServiceTest {
                     .extracting(e -> ((EcoSyncException) e).getErrorCode())
                     .isEqualTo(ErrorCode.SUBSCRIPTION_NOT_FOUND);
 
-            then(subscriptionPort).should(never()).saveInterests(any());
+            then(subscriptionPort).should(never()).saveCountries(any());
         }
 
         @Test
         @DisplayName("지원하지 않는 국가 코드가 포함되면 UNSUPPORTED_COUNTRY 예외를 던진다")
         void update_unsupportedCountryCode_throwsUnsupportedCountry() {
             // given
-            UpdateSubscriptionUseCase.Command command = new UpdateSubscriptionUseCase.Command(1L, List.of("KR", "XX"));
+            UpdateSubscriptionUseCase.Command command = new UpdateSubscriptionUseCase.Command(1L, List.of("KR", "XX"), List.of());
 
             given(getCountriesUseCase.getCountries()).willReturn(SUPPORTED_COUNTRIES);
 
@@ -342,7 +340,7 @@ class SubscriptionServiceTest {
         private static final GetSubscriptionUseCase.Query QUERY = new GetSubscriptionUseCase.Query(EMAIL);
 
         @Test
-        @DisplayName("활성 구독이 있으면 id, email, countryCodes, calendarUrl을 반환한다")
+        @DisplayName("활성 구독이 있으면 id, email, countryCodes, indicatorCategories, calendarUrl을 반환한다")
         void getByEmail_activeSubscription_returnsResult() {
             // given
             Subscription subscription = Subscription.builder()
@@ -351,19 +349,16 @@ class SubscriptionServiceTest {
                     .calendarToken("token-uuid")
                     .build();
 
-            List<SubscriptionInterest> interests = COUNTRY_CODES.stream()
-                    .map(code -> {
-                        SubscriptionInterest interest = SubscriptionInterest.builder()
-                                .subscriptionId(1L)
-                                .interestType(InterestType.COUNTRY)
-                                .interestValue(code)
-                                .build();
-                        return interest;
-                    })
+            List<SubscriptionCountry> countries = COUNTRY_CODES.stream()
+                    .map(code -> (SubscriptionCountry) SubscriptionCountry.builder()
+                            .subscriptionId(1L)
+                            .countryCode(code)
+                            .build())
                     .toList();
 
             given(subscriptionPort.findByEmail(EMAIL)).willReturn(Optional.of(subscription));
-            given(subscriptionPort.findActiveInterestsBySubscriptionId(1L)).willReturn(interests);
+            given(subscriptionPort.findCountriesBySubscriptionId(1L)).willReturn(countries);
+            given(subscriptionPort.findIndicatorCategoriesBySubscriptionId(1L)).willReturn(List.of());
 
             // when
             GetSubscriptionUseCase.Result result = sut.getByEmail(QUERY);
@@ -372,6 +367,7 @@ class SubscriptionServiceTest {
             assertThat(result.id()).isEqualTo(1L);
             assertThat(result.email()).isEqualTo(EMAIL);
             assertThat(result.countryCodes()).containsExactlyElementsOf(COUNTRY_CODES);
+            assertThat(result.indicatorCategories()).isEmpty();
             assertThat(result.calendarUrl()).isEqualTo("http://localhost:8080/api/calendar/token-uuid/subscribe");
         }
 
@@ -387,7 +383,7 @@ class SubscriptionServiceTest {
                     .extracting(e -> ((EcoSyncException) e).getErrorCode())
                     .isEqualTo(ErrorCode.SUBSCRIPTION_NOT_FOUND);
 
-            then(subscriptionPort).should(never()).findActiveInterestsBySubscriptionId(any());
+            then(subscriptionPort).should(never()).findCountriesBySubscriptionId(any());
         }
 
         @Test
@@ -406,7 +402,7 @@ class SubscriptionServiceTest {
                     .extracting(e -> ((EcoSyncException) e).getErrorCode())
                     .isEqualTo(ErrorCode.SUBSCRIPTION_NOT_FOUND);
 
-            then(subscriptionPort).should(never()).findActiveInterestsBySubscriptionId(any());
+            then(subscriptionPort).should(never()).findCountriesBySubscriptionId(any());
         }
     }
 }

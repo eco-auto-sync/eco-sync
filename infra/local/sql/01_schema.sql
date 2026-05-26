@@ -1,6 +1,6 @@
 -- EcoSync DB Schema
 -- Phase 1: 국가별 증시 휴장일 ICS 구독
--- Phase 2: 경제지표 발표일 (예정)
+-- Phase 2: 경제지표 발표일
 -- Phase 3: 기업 실적 발표일 (예정)
 
 -- ──────────────────────────────────────────────
@@ -26,67 +26,97 @@ CREATE TABLE IF NOT EXISTS subscriptions
   COLLATE = utf8mb4_unicode_ci;
 
 -- ──────────────────────────────────────────────
--- 2. subscription_interests
---    구독 관심사. interest_type + interest_value 조합으로 Phase 1~3 커버.
---
---    Phase 1  COUNTRY    / KR, US, JP, CN, HK, GB, DE
---    Phase 2  IMPORTANCE / HIGH, MEDIUM, LOW
---    Phase 3  TICKER     / AAPL, TSLA, 005930 ...
---
---    subscription_interests ↔ economic_events 간 DB FK 없음.
---    ICS 생성 시 category + interest_value 기준으로 애플리케이션에서 필터링.
+-- 2. subscription_countries
+--    구독 국가 목록. subscriptions와 1:N 관계.
 -- ──────────────────────────────────────────────
-CREATE TABLE IF NOT EXISTS subscription_interests
+CREATE TABLE IF NOT EXISTS subscription_countries
 (
-    id              BIGINT      NOT NULL AUTO_INCREMENT  COMMENT '구독 관심사 PK',
+    id              BIGINT      NOT NULL AUTO_INCREMENT  COMMENT '구독 국가 PK',
     subscription_id BIGINT      NOT NULL                 COMMENT '구독 FK',
-    interest_type   VARCHAR(20) NOT NULL                 COMMENT '관심사 유형 (COUNTRY | IMPORTANCE | TICKER)',
-    interest_value  VARCHAR(50) NOT NULL                 COMMENT '관심사 값 (KR, US | HIGH, MEDIUM | AAPL)',
+    country_code    VARCHAR(10) NOT NULL                 COMMENT '국가 코드 (KR, US 등)',
     created_by      VARCHAR(255) NULL                    COMMENT '생성자',
     created_at      DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '생성일시',
-    updated_by      VARCHAR(255) NULL                    COMMENT '수정자',
-    updated_at      DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '수정일시',
-    deleted_at      DATETIME    NULL                     COMMENT '삭제일시 (NULL = 활성)',
     PRIMARY KEY (id),
-    KEY idx_si_subscription_id (subscription_id),
-    CONSTRAINT fk_si_subscription FOREIGN KEY (subscription_id) REFERENCES subscriptions (id)
+    KEY idx_sc_subscription_id (subscription_id),
+    CONSTRAINT fk_sc_subscription FOREIGN KEY (subscription_id) REFERENCES subscriptions (id)
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4
   COLLATE = utf8mb4_unicode_ci;
 
 -- ──────────────────────────────────────────────
--- 3. economic_events
---    경제 이벤트 마스터. uid(iCal UID)로 upsert 처리.
---
---    category별 사용 필드:
---      HOLIDAY    — country_code, exchange, is_closed, (event_time NULL)
---      INDICATOR  — country_code, importance, event_time
---      EARNINGS   — country_code, ticker, event_time
---
---    event_date는 UTC 기준.
---    배치가 uid 기준으로 upsert하므로 uid는 UNIQUE.
+-- 3. subscription_indicator_categories
+--    구독 경제지표 카테고리. subscriptions와 1:N 관계.
+--    impact(중요도)는 해당 카테고리에서 수신할 최소 중요도 기준.
 -- ──────────────────────────────────────────────
-CREATE TABLE IF NOT EXISTS economic_events
+CREATE TABLE IF NOT EXISTS subscription_indicator_categories
 (
-    id           BIGINT       NOT NULL AUTO_INCREMENT  COMMENT '경제 이벤트 PK',
+    id                 BIGINT      NOT NULL AUTO_INCREMENT  COMMENT '구독 경제지표 카테고리 PK',
+    subscription_id    BIGINT      NOT NULL                 COMMENT '구독 FK',
+    indicator_category VARCHAR(30) NOT NULL                 COMMENT '카테고리 (MONETARY_POLICY | INFLATION | EMPLOYMENT | GROWTH | LEADING | HOUSING)',
+    impact             VARCHAR(10) NOT NULL                 COMMENT '중요도 필터 (HIGH | MEDIUM | LOW)',
+    created_by         VARCHAR(255) NULL                    COMMENT '생성자',
+    created_at         DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '생성일시',
+    PRIMARY KEY (id),
+    KEY idx_sic_subscription_id (subscription_id),
+    CONSTRAINT fk_sic_subscription FOREIGN KEY (subscription_id) REFERENCES subscriptions (id)
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COLLATE = utf8mb4_unicode_ci;
+
+-- ──────────────────────────────────────────────
+-- 4. market_holidays
+--    거래소 휴장일 마스터. uid(iCal UID)로 upsert 처리.
+--    배치가 FMP API에서 수집해 저장.
+-- ──────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS market_holidays
+(
+    id           BIGINT       NOT NULL AUTO_INCREMENT  COMMENT '휴장일 PK',
     uid          VARCHAR(255) NOT NULL                 COMMENT 'iCal UID — 배치 upsert 기준 키',
     title        VARCHAR(255) NOT NULL                 COMMENT '이벤트 제목',
     event_date   DATE         NOT NULL                 COMMENT '이벤트 날짜 (UTC)',
     event_time   TIME         NULL                     COMMENT '이벤트 시각 (NULL = 종일 이벤트)',
     country_code VARCHAR(10)  NOT NULL                 COMMENT '국가 코드 (KR, US 등)',
-    exchange     VARCHAR(20)  NULL                     COMMENT '거래소 코드 (KRX, NYSE 등) — HOLIDAY 전용',
-    ticker       VARCHAR(20)  NULL                     COMMENT '종목 코드 (AAPL, 005930 등) — EARNINGS 전용',
-    category     VARCHAR(20)  NOT NULL                 COMMENT '이벤트 유형 (HOLIDAY | INDICATOR | EARNINGS)',
-    importance   VARCHAR(10)  NULL                     COMMENT '중요도 (HIGH | MEDIUM | LOW) — INDICATOR 전용',
-    is_closed    BOOLEAN      NULL                     COMMENT '완전 휴장 여부 — HOLIDAY 전용',
+    exchange     VARCHAR(20)  NULL                     COMMENT '거래소 코드 (KRX, NYSE 등)',
+    is_closed    BOOLEAN      NULL                     COMMENT '완전 휴장 여부',
     created_by   VARCHAR(255) NULL                     COMMENT '생성자',
     created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '생성일시',
     updated_by   VARCHAR(255) NULL                     COMMENT '수정자',
     updated_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '수정일시',
     PRIMARY KEY (id),
-    UNIQUE KEY uq_ee_uid (uid),
-    KEY idx_ee_category_country_date (category, country_code, event_date),
-    KEY idx_ee_country_date (country_code, event_date)
+    UNIQUE KEY uq_mh_uid (uid),
+    KEY idx_mh_exchange_date (exchange, event_date),
+    KEY idx_mh_country_date (country_code, event_date)
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COLLATE = utf8mb4_unicode_ci;
+
+-- ──────────────────────────────────────────────
+-- 5. economic_indicators
+--    경제지표 발표일 마스터. uid(iCal UID)로 upsert 처리.
+--    배치가 FMP API에서 수집해 저장.
+-- ──────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS economic_indicators
+(
+    id                 BIGINT       NOT NULL AUTO_INCREMENT  COMMENT '경제지표 PK',
+    uid                VARCHAR(255) NOT NULL                 COMMENT 'iCal UID — 배치 upsert 기준 키',
+    title              VARCHAR(200) NOT NULL                 COMMENT '지표명',
+    event_date         DATE         NOT NULL                 COMMENT '발표 날짜 (UTC)',
+    event_time         TIME         NULL                     COMMENT '발표 시각 (NULL = 시각 미정)',
+    country_code       VARCHAR(10)  NOT NULL                 COMMENT '국가 코드',
+    indicator_category VARCHAR(30)  NOT NULL                 COMMENT '카테고리 (MONETARY_POLICY | INFLATION | EMPLOYMENT | GROWTH | LEADING | HOUSING)',
+    impact             VARCHAR(10)  NOT NULL                 COMMENT '중요도 (HIGH | MEDIUM | LOW)',
+    actual             VARCHAR(50)  NULL                     COMMENT '실제 발표값 (발표 전 NULL)',
+    forecast           VARCHAR(50)  NULL                     COMMENT '예측값',
+    previous           VARCHAR(50)  NULL                     COMMENT '직전값',
+    unit               VARCHAR(20)  NULL                     COMMENT '단위 (%, B USD, K 등)',
+    created_by         VARCHAR(255) NULL                     COMMENT '생성자',
+    created_at         DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '생성일시',
+    updated_by         VARCHAR(255) NULL                     COMMENT '수정자',
+    updated_at         DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '수정일시',
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_ei_uid (uid),
+    KEY idx_ei_category_country_date (indicator_category, country_code, event_date),
+    KEY idx_ei_country_date (country_code, event_date)
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4
   COLLATE = utf8mb4_unicode_ci;

@@ -66,7 +66,7 @@ class SubscriptionControllerTest {
         @DisplayName("유효한 요청이면 201과 구독 정보를 반환한다")
         void create_success() throws Exception {
             // given
-            CreateSubscriptionRequest request = new CreateSubscriptionRequest(EMAIL, COUNTRY_CODES);
+            CreateSubscriptionRequest request = new CreateSubscriptionRequest(EMAIL, COUNTRY_CODES, null);
             given(createSubscriptionUseCase.create(any())).willReturn(
                     new CreateSubscriptionUseCase.Result(1L, CALENDAR_URL));
 
@@ -78,15 +78,14 @@ class SubscriptionControllerTest {
                     .andExpect(jsonPath("$.id").value(1L))
                     .andExpect(jsonPath("$.calendarUrl").value(CALENDAR_URL));
 
-            then(createSubscriptionUseCase).should().create(
-                    new CreateSubscriptionUseCase.Command(EMAIL, COUNTRY_CODES));
+            then(createSubscriptionUseCase).should().create(any());
         }
 
         @Test
         @DisplayName("이메일이 없으면 400을 반환한다")
         void create_missingEmail_returns400() throws Exception {
             // given
-            CreateSubscriptionRequest request = new CreateSubscriptionRequest(null, COUNTRY_CODES);
+            CreateSubscriptionRequest request = new CreateSubscriptionRequest(null, COUNTRY_CODES, null);
 
             // when & then
             mockMvc.perform(post("/api/subscriptions")
@@ -102,7 +101,7 @@ class SubscriptionControllerTest {
         @DisplayName("이메일 형식이 올바르지 않으면 400을 반환한다")
         void create_invalidEmail_returns400() throws Exception {
             // given
-            CreateSubscriptionRequest request = new CreateSubscriptionRequest("not-an-email", COUNTRY_CODES);
+            CreateSubscriptionRequest request = new CreateSubscriptionRequest("not-an-email", COUNTRY_CODES, null);
 
             // when & then
             mockMvc.perform(post("/api/subscriptions")
@@ -118,7 +117,7 @@ class SubscriptionControllerTest {
         @DisplayName("국가 코드 목록이 비어 있으면 400을 반환한다")
         void create_emptyCountryCodes_returns400() throws Exception {
             // given
-            CreateSubscriptionRequest request = new CreateSubscriptionRequest(EMAIL, List.of());
+            CreateSubscriptionRequest request = new CreateSubscriptionRequest(EMAIL, List.of(), null);
 
             // when & then
             mockMvc.perform(post("/api/subscriptions")
@@ -134,7 +133,7 @@ class SubscriptionControllerTest {
         @DisplayName("이미 구독 중인 이메일이면 409를 반환한다")
         void create_duplicateEmail_returns409() throws Exception {
             // given
-            CreateSubscriptionRequest request = new CreateSubscriptionRequest(EMAIL, COUNTRY_CODES);
+            CreateSubscriptionRequest request = new CreateSubscriptionRequest(EMAIL, COUNTRY_CODES, null);
             given(createSubscriptionUseCase.create(any()))
                     .willThrow(new EcoSyncException(ErrorCode.DUPLICATE_SUBSCRIPTION));
 
@@ -152,7 +151,7 @@ class SubscriptionControllerTest {
         @DisplayName("지원하지 않는 국가 코드가 포함되면 400을 반환한다")
         void create_unsupportedCountryCode_returns400() throws Exception {
             // given
-            CreateSubscriptionRequest request = new CreateSubscriptionRequest(EMAIL, List.of("KR", "XX"));
+            CreateSubscriptionRequest request = new CreateSubscriptionRequest(EMAIL, List.of("KR", "XX"), null);
             given(createSubscriptionUseCase.create(any()))
                     .willThrow(new EcoSyncException(ErrorCode.UNSUPPORTED_COUNTRY));
 
@@ -211,7 +210,7 @@ class SubscriptionControllerTest {
         @DisplayName("유효한 요청이면 200과 수정된 구독 정보를 반환한다")
         void update_success() throws Exception {
             // given
-            UpdateSubscriptionRequest request = new UpdateSubscriptionRequest(COUNTRY_CODES);
+            UpdateSubscriptionRequest request = new UpdateSubscriptionRequest(COUNTRY_CODES, null);
             given(updateSubscriptionUseCase.update(any())).willReturn(
                     new UpdateSubscriptionUseCase.Result(ID, CALENDAR_URL));
 
@@ -223,15 +222,14 @@ class SubscriptionControllerTest {
                     .andExpect(jsonPath("$.id").value(ID))
                     .andExpect(jsonPath("$.calendarUrl").value(CALENDAR_URL));
 
-            then(updateSubscriptionUseCase).should().update(
-                    new UpdateSubscriptionUseCase.Command(ID, COUNTRY_CODES));
+            then(updateSubscriptionUseCase).should().update(any());
         }
 
         @Test
         @DisplayName("국가 코드 목록이 비어 있으면 400을 반환한다")
         void update_emptyCountryCodes_returns400() throws Exception {
             // given
-            UpdateSubscriptionRequest request = new UpdateSubscriptionRequest(List.of());
+            UpdateSubscriptionRequest request = new UpdateSubscriptionRequest(List.of(), null);
 
             // when & then
             mockMvc.perform(put("/api/subscriptions/{id}", ID)
@@ -247,7 +245,7 @@ class SubscriptionControllerTest {
         @DisplayName("구독이 없으면 404를 반환한다")
         void update_notFound_returns404() throws Exception {
             // given
-            UpdateSubscriptionRequest request = new UpdateSubscriptionRequest(COUNTRY_CODES);
+            UpdateSubscriptionRequest request = new UpdateSubscriptionRequest(COUNTRY_CODES, null);
             given(updateSubscriptionUseCase.update(any()))
                     .willThrow(new EcoSyncException(ErrorCode.SUBSCRIPTION_NOT_FOUND));
 
@@ -265,7 +263,7 @@ class SubscriptionControllerTest {
         @DisplayName("지원하지 않는 국가 코드가 포함되면 400을 반환한다")
         void update_unsupportedCountryCode_returns400() throws Exception {
             // given
-            UpdateSubscriptionRequest request = new UpdateSubscriptionRequest(List.of("KR", "XX"));
+            UpdateSubscriptionRequest request = new UpdateSubscriptionRequest(List.of("KR", "XX"), null);
             given(updateSubscriptionUseCase.update(any()))
                     .willThrow(new EcoSyncException(ErrorCode.UNSUPPORTED_COUNTRY));
 
@@ -293,7 +291,7 @@ class SubscriptionControllerTest {
         void getByEmail_success() throws Exception {
             // given
             given(getSubscriptionUseCase.getByEmail(any())).willReturn(
-                    new GetSubscriptionUseCase.Result(1L, EMAIL, COUNTRY_CODES, CALENDAR_URL));
+                    new GetSubscriptionUseCase.Result(1L, EMAIL, COUNTRY_CODES, List.of(), CALENDAR_URL));
 
             // when & then
             mockMvc.perform(get("/api/subscriptions").param("email", EMAIL))

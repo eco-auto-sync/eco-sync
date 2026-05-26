@@ -9,11 +9,14 @@ import com.ecosync.api.swagger.SubscriptionApi;
 import com.ecosync.application.port.in.CancelSubscriptionUseCase;
 import com.ecosync.application.port.in.CreateSubscriptionUseCase;
 import com.ecosync.application.port.in.GetSubscriptionUseCase;
+import com.ecosync.application.port.in.IndicatorCategoryCommand;
 import com.ecosync.application.port.in.UpdateSubscriptionUseCase;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/subscriptions")
@@ -30,10 +33,12 @@ public class SubscriptionController implements SubscriptionApi {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public CreateSubscriptionResponse create(@RequestBody CreateSubscriptionRequest request) {
+        List<IndicatorCategoryCommand> categories = request.indicatorCategories() == null ? List.of() :
+                request.indicatorCategories().stream()
+                        .map(c -> new IndicatorCategoryCommand(c.code(), c.impact()))
+                        .toList();
         CreateSubscriptionUseCase.Command command = new CreateSubscriptionUseCase.Command(
-                request.email(),
-                request.countryCodes()
-        );
+                request.email(), request.countryCodes(), categories);
         return CreateSubscriptionResponse.from(createSubscriptionUseCase.create(command));
     }
 
@@ -41,7 +46,12 @@ public class SubscriptionController implements SubscriptionApi {
     @PutMapping("/{id}")
     public UpdateSubscriptionResponse update(@PathVariable Long id,
                                              @RequestBody UpdateSubscriptionRequest request) {
-        UpdateSubscriptionUseCase.Command command = new UpdateSubscriptionUseCase.Command(id, request.countryCodes());
+        List<IndicatorCategoryCommand> categories = request.indicatorCategories() == null ? List.of() :
+                request.indicatorCategories().stream()
+                        .map(c -> new IndicatorCategoryCommand(c.code(), c.impact()))
+                        .toList();
+        UpdateSubscriptionUseCase.Command command = new UpdateSubscriptionUseCase.Command(
+                id, request.countryCodes(), categories);
         return UpdateSubscriptionResponse.from(updateSubscriptionUseCase.update(command));
     }
 

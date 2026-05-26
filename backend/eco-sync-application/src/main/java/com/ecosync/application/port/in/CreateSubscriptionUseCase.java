@@ -4,7 +4,7 @@ import java.util.List;
 
 public interface CreateSubscriptionUseCase {
 
-    record Command(String email, List<String> countryCodes) {}
+    record Command(String email, List<String> countryCodes, List<IndicatorCategoryCommand> indicatorCategories) {}
 
     record Result(Long id, String calendarUrl) {}
 

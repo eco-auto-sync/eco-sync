@@ -6,12 +6,13 @@ import com.ecosync.application.port.in.CancelSubscriptionUseCase;
 import com.ecosync.application.port.in.CreateSubscriptionUseCase;
 import com.ecosync.application.port.in.GetCountriesUseCase;
 import com.ecosync.application.port.in.GetSubscriptionUseCase;
+import com.ecosync.application.port.in.IndicatorCategoryCommand;
 import com.ecosync.application.port.in.UpdateSubscriptionUseCase;
 import com.ecosync.application.port.out.SubscriptionPort;
 import com.ecosync.domain.subscription.Country;
-import com.ecosync.domain.subscription.InterestType;
 import com.ecosync.domain.subscription.Subscription;
-import com.ecosync.domain.subscription.SubscriptionInterest;
+import com.ecosync.domain.subscription.SubscriptionCountry;
+import com.ecosync.domain.subscription.SubscriptionIndicatorCategory;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -51,20 +52,7 @@ public class SubscriptionService implements CreateSubscriptionUseCase, GetSubscr
             subscription = subscriptionPort.save(Subscription.create(command.email()));
         }
 
-        subscriptionPort.softDeleteInterestsBySubscriptionId(subscription.getId());
-
-        Long subscriptionId = subscription.getId();
-        List<SubscriptionInterest> interests = command.countryCodes().stream()
-                .map(code -> {
-                    SubscriptionInterest interest = SubscriptionInterest.builder()
-                            .subscriptionId(subscriptionId)
-                            .interestType(InterestType.COUNTRY)
-                            .interestValue(code)
-                            .build();
-                    return interest;
-                })
-                .toList();
-        subscriptionPort.saveInterests(interests);
+        replaceCountriesAndCategories(subscription.getId(), command.countryCodes(), command.indicatorCategories());
 
         return new CreateSubscriptionUseCase.Result(subscription.getId(), buildCalendarUrl(subscription));
     }
@@ -76,12 +64,19 @@ public class SubscriptionService implements CreateSubscriptionUseCase, GetSubscr
                 .filter(Subscription::isActive)
                 .orElseThrow(() -> new EcoSyncException(ErrorCode.SUBSCRIPTION_NOT_FOUND));
 
-        List<String> countryCodes = subscriptionPort.findActiveInterestsBySubscriptionId(subscription.getId())
+        List<String> countryCodes = subscriptionPort.findCountriesBySubscriptionId(subscription.getId())
                 .stream()
-                .map(SubscriptionInterest::getInterestValue)
+                .map(SubscriptionCountry::getCountryCode)
                 .toList();
 
-        return new GetSubscriptionUseCase.Result(subscription.getId(), subscription.getEmail(), countryCodes, buildCalendarUrl(subscription));
+        List<GetSubscriptionUseCase.IndicatorCategoryResult> indicatorCategories = subscriptionPort
+                .findIndicatorCategoriesBySubscriptionId(subscription.getId())
+                .stream()
+                .map(c -> new GetSubscriptionUseCase.IndicatorCategoryResult(c.getIndicatorCategory(), c.getImpact()))
+                .toList();
+
+        return new GetSubscriptionUseCase.Result(
+                subscription.getId(), subscription.getEmail(), countryCodes, indicatorCategories, buildCalendarUrl(subscription));
     }
 
     @Override
@@ -92,20 +87,7 @@ public class SubscriptionService implements CreateSubscriptionUseCase, GetSubscr
                 .filter(Subscription::isActive)
                 .orElseThrow(() -> new EcoSyncException(ErrorCode.SUBSCRIPTION_NOT_FOUND));
 
-        subscriptionPort.softDeleteInterestsBySubscriptionId(subscription.getId());
-
-        Long subscriptionId = subscription.getId();
-        List<SubscriptionInterest> interests = command.countryCodes().stream()
-                .map(code -> {
-                    SubscriptionInterest interest = SubscriptionInterest.builder()
-                            .subscriptionId(subscriptionId)
-                            .interestType(InterestType.COUNTRY)
-                            .interestValue(code)
-                            .build();
-                    return interest;
-                })
-                .toList();
-        subscriptionPort.saveInterests(interests);
+        replaceCountriesAndCategories(subscription.getId(), command.countryCodes(), command.indicatorCategories());
 
         return new UpdateSubscriptionUseCase.Result(subscription.getId(), buildCalendarUrl(subscription));
     }
@@ -118,6 +100,32 @@ public class SubscriptionService implements CreateSubscriptionUseCase, GetSubscr
 
         subscription.softDelete();
         subscriptionPort.save(subscription);
+    }
+
+    private void replaceCountriesAndCategories(Long subscriptionId,
+                                               List<String> countryCodes,
+                                               List<IndicatorCategoryCommand> indicatorCategories) {
+        subscriptionPort.deleteCountriesBySubscriptionId(subscriptionId);
+        subscriptionPort.deleteIndicatorCategoriesBySubscriptionId(subscriptionId);
+
+        List<SubscriptionCountry> countries = countryCodes.stream()
+                .map(code -> (SubscriptionCountry) SubscriptionCountry.builder()
+                        .subscriptionId(subscriptionId)
+                        .countryCode(code)
+                        .build())
+                .toList();
+        subscriptionPort.saveCountries(countries);
+
+        if (indicatorCategories != null && !indicatorCategories.isEmpty()) {
+            List<SubscriptionIndicatorCategory> categories = indicatorCategories.stream()
+                    .map(c -> (SubscriptionIndicatorCategory) SubscriptionIndicatorCategory.builder()
+                            .subscriptionId(subscriptionId)
+                            .indicatorCategory(c.indicatorCategory())
+                            .impact(c.impact())
+                            .build())
+                    .toList();
+            subscriptionPort.saveIndicatorCategories(categories);
+        }
     }
 
     private String buildCalendarUrl(Subscription subscription) {

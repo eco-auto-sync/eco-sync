@@ -1,8 +1,8 @@
 package com.ecosync.batch.job.holiday;
 
-import com.ecosync.application.port.out.EconomicEventPort;
 import com.ecosync.application.port.out.FmpHolidayPort;
-import com.ecosync.domain.event.EconomicEvent;
+import com.ecosync.application.port.out.MarketHolidayPort;
+import com.ecosync.domain.event.MarketHoliday;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.batch.core.configuration.annotation.StepScope;
@@ -34,7 +34,7 @@ public class HolidayCollectionJobConfig {
     private final PlatformTransactionManager transactionManager;
     private final JobOperator jobOperator;
     private final FmpHolidayPort fmpHolidayPort;
-    private final EconomicEventPort economicEventPort;
+    private final MarketHolidayPort marketHolidayPort;
 
     @Value("${fmp.api-key}")
     private String fmpApiKey;
@@ -52,7 +52,7 @@ public class HolidayCollectionJobConfig {
     @Bean
     public Step holidayCollectionStep() {
         return new StepBuilder("holidayCollectionStep", jobRepository)
-                .<String, List<EconomicEvent>>chunk(1)
+                .<String, List<MarketHoliday>>chunk(1)
                 .transactionManager(transactionManager)
                 .reader(exchangeReader())
                 .processor(holidayItemProcessor())
@@ -73,7 +73,7 @@ public class HolidayCollectionJobConfig {
 
     @Bean
     public HolidayItemWriter holidayItemWriter() {
-        return new HolidayItemWriter(economicEventPort);
+        return new HolidayItemWriter(marketHolidayPort);
     }
 
     @Scheduled(cron = "0 0 2 1 * *")

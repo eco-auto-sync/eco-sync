@@ -2,15 +2,16 @@ package com.ecosync.infrastructure.persistence.adapter;
 
 import com.ecosync.application.port.out.SubscriptionPort;
 import com.ecosync.domain.subscription.Subscription;
-import com.ecosync.domain.subscription.SubscriptionInterest;
+import com.ecosync.domain.subscription.SubscriptionCountry;
+import com.ecosync.domain.subscription.SubscriptionIndicatorCategory;
 import com.ecosync.infrastructure.persistence.entity.SubscriptionEntity;
 import com.ecosync.infrastructure.persistence.mapper.SubscriptionMapper;
-import com.ecosync.infrastructure.persistence.repository.SubscriptionInterestJpaRepository;
+import com.ecosync.infrastructure.persistence.repository.SubscriptionCountryJpaRepository;
+import com.ecosync.infrastructure.persistence.repository.SubscriptionIndicatorCategoryJpaRepository;
 import com.ecosync.infrastructure.persistence.repository.SubscriptionJpaRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -19,7 +20,8 @@ import java.util.Optional;
 public class SubscriptionAdapter implements SubscriptionPort {
 
     private final SubscriptionJpaRepository subscriptionRepository;
-    private final SubscriptionInterestJpaRepository interestRepository;
+    private final SubscriptionCountryJpaRepository countryRepository;
+    private final SubscriptionIndicatorCategoryJpaRepository indicatorCategoryRepository;
     private final SubscriptionMapper mapper;
 
     @Override
@@ -55,20 +57,38 @@ public class SubscriptionAdapter implements SubscriptionPort {
     }
 
     @Override
-    public void saveInterests(List<SubscriptionInterest> interests) {
-        interests.forEach(interest -> interestRepository.save(mapper.interestToEntity(interest)));
+    public void saveCountries(List<SubscriptionCountry> countries) {
+        countries.forEach(country -> countryRepository.save(mapper.countryToEntity(country)));
     }
 
     @Override
-    public void softDeleteInterestsBySubscriptionId(Long subscriptionId) {
-        interestRepository.softDeleteBySubscriptionId(subscriptionId, LocalDateTime.now());
+    public void deleteCountriesBySubscriptionId(Long subscriptionId) {
+        countryRepository.deleteBySubscriptionId(subscriptionId);
     }
 
     @Override
-    public List<SubscriptionInterest> findActiveInterestsBySubscriptionId(Long subscriptionId) {
-        return interestRepository.findBySubscription_IdAndDeletedAtIsNull(subscriptionId)
+    public List<SubscriptionCountry> findCountriesBySubscriptionId(Long subscriptionId) {
+        return countryRepository.findBySubscription_Id(subscriptionId)
                 .stream()
-                .map(mapper::interestToDomain)
+                .map(mapper::countryToDomain)
+                .toList();
+    }
+
+    @Override
+    public void saveIndicatorCategories(List<SubscriptionIndicatorCategory> categories) {
+        categories.forEach(cat -> indicatorCategoryRepository.save(mapper.indicatorCategoryToEntity(cat)));
+    }
+
+    @Override
+    public void deleteIndicatorCategoriesBySubscriptionId(Long subscriptionId) {
+        indicatorCategoryRepository.deleteBySubscriptionId(subscriptionId);
+    }
+
+    @Override
+    public List<SubscriptionIndicatorCategory> findIndicatorCategoriesBySubscriptionId(Long subscriptionId) {
+        return indicatorCategoryRepository.findBySubscription_Id(subscriptionId)
+                .stream()
+                .map(mapper::indicatorCategoryToDomain)
                 .toList();
     }
 }
