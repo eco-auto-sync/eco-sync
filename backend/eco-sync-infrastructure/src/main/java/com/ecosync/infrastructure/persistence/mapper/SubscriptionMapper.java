@@ -1,8 +1,8 @@
 package com.ecosync.infrastructure.persistence.mapper;
 
 import com.ecosync.domain.subscription.Subscription;
-import com.ecosync.domain.subscription.SubscriptionInterest;
-import com.ecosync.infrastructure.persistence.entity.SubscriptionInterestEntity;
+import com.ecosync.domain.subscription.SubscriptionCountry;
+import com.ecosync.infrastructure.persistence.entity.SubscriptionCountryEntity;
 import com.ecosync.infrastructure.persistence.entity.SubscriptionEntity;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
@@ -15,8 +15,8 @@ public interface SubscriptionMapper {
     SubscriptionEntity toEntity(Subscription domain);
 
     @Mapping(source = "subscription.id", target = "subscriptionId")
-    SubscriptionInterest interestToDomain(SubscriptionInterestEntity entity);
+    SubscriptionCountry countryToDomain(SubscriptionCountryEntity entity);
 
     @Mapping(source = "subscriptionId", target = "subscription.id")
-    SubscriptionInterestEntity interestToEntity(SubscriptionInterest domain);
+    SubscriptionCountryEntity countryToEntity(SubscriptionCountry domain);
 }
