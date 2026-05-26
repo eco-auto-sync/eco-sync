@@ -11,7 +11,7 @@ import java.time.LocalTime;
 @Getter
 @SuperBuilder
 @NoArgsConstructor
-public class EconomicEvent extends BaseUpdated {
+public class MarketHoliday extends BaseUpdated {
     private Long id;
     private String uid;
     private String title;
@@ -19,8 +19,5 @@ public class EconomicEvent extends BaseUpdated {
     private LocalTime eventTime;
     private String countryCode;
     private String exchange;
-    private String ticker;
-    private EventCategory category;
-    private Importance importance;
     private Boolean isClosed;
 }

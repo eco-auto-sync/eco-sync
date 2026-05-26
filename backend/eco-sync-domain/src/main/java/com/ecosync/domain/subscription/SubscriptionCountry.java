@@ -1,6 +1,6 @@
 package com.ecosync.domain.subscription;
 
-import com.ecosync.domain.common.BaseSoftDelete;
+import com.ecosync.domain.common.BaseUpdated;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
@@ -8,9 +8,8 @@ import lombok.experimental.SuperBuilder;
 @Getter
 @SuperBuilder
 @NoArgsConstructor
-public class SubscriptionInterest extends BaseSoftDelete {
+public class SubscriptionCountry extends BaseUpdated {
     private Long id;
     private Long subscriptionId;
-    private InterestType interestType;
-    private String interestValue;
+    private String countryCode;
 }
