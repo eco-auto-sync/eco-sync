@@ -1,7 +1,7 @@
 package com.ecosync.application.port.out;
 
 import com.ecosync.domain.subscription.Subscription;
-import com.ecosync.domain.subscription.SubscriptionInterest;
+import com.ecosync.domain.subscription.SubscriptionCountry;
 
 import java.util.List;
 import java.util.Optional;
@@ -11,7 +11,7 @@ public interface SubscriptionPort {
     Optional<Subscription> findByEmail(String email);
     Optional<Subscription> findByCalendarToken(String calendarToken);
     Subscription save(Subscription subscription);
-    void saveInterests(List<SubscriptionInterest> interests);
-    void softDeleteInterestsBySubscriptionId(Long subscriptionId);
-    List<SubscriptionInterest> findActiveInterestsBySubscriptionId(Long subscriptionId);
+    void saveCountries(List<SubscriptionCountry> countries);
+    void deleteCountriesBySubscriptionId(Long subscriptionId);
+    List<SubscriptionCountry> findCountriesBySubscriptionId(Long subscriptionId);
 }

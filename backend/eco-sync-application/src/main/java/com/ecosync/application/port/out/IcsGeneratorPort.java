@@ -1,9 +1,9 @@
 package com.ecosync.application.port.out;
 
-import com.ecosync.domain.event.EconomicEvent;
+import com.ecosync.domain.event.MarketHoliday;
 
 import java.util.List;
 
 public interface IcsGeneratorPort {
-    byte[] generate(List<EconomicEvent> events);
+    byte[] generate(List<MarketHoliday> holidays);
 }

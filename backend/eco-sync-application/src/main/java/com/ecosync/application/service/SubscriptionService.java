@@ -9,9 +9,8 @@ import com.ecosync.application.port.in.GetSubscriptionUseCase;
 import com.ecosync.application.port.in.UpdateSubscriptionUseCase;
 import com.ecosync.application.port.out.SubscriptionPort;
 import com.ecosync.domain.subscription.Country;
-import com.ecosync.domain.subscription.InterestType;
 import com.ecosync.domain.subscription.Subscription;
-import com.ecosync.domain.subscription.SubscriptionInterest;
+import com.ecosync.domain.subscription.SubscriptionCountry;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -51,20 +50,7 @@ public class SubscriptionService implements CreateSubscriptionUseCase, GetSubscr
             subscription = subscriptionPort.save(Subscription.create(command.email()));
         }
 
-        subscriptionPort.softDeleteInterestsBySubscriptionId(subscription.getId());
-
-        Long subscriptionId = subscription.getId();
-        List<SubscriptionInterest> interests = command.countryCodes().stream()
-                .map(code -> {
-                    SubscriptionInterest interest = SubscriptionInterest.builder()
-                            .subscriptionId(subscriptionId)
-                            .interestType(InterestType.COUNTRY)
-                            .interestValue(code)
-                            .build();
-                    return interest;
-                })
-                .toList();
-        subscriptionPort.saveInterests(interests);
+        replaceCountries(subscription.getId(), command.countryCodes());
 
         return new CreateSubscriptionUseCase.Result(subscription.getId(), buildCalendarUrl(subscription));
     }
@@ -76,12 +62,13 @@ public class SubscriptionService implements CreateSubscriptionUseCase, GetSubscr
                 .filter(Subscription::isActive)
                 .orElseThrow(() -> new EcoSyncException(ErrorCode.SUBSCRIPTION_NOT_FOUND));
 
-        List<String> countryCodes = subscriptionPort.findActiveInterestsBySubscriptionId(subscription.getId())
+        List<String> countryCodes = subscriptionPort.findCountriesBySubscriptionId(subscription.getId())
                 .stream()
-                .map(SubscriptionInterest::getInterestValue)
+                .map(SubscriptionCountry::getCountryCode)
                 .toList();
 
-        return new GetSubscriptionUseCase.Result(subscription.getId(), subscription.getEmail(), countryCodes, buildCalendarUrl(subscription));
+        return new GetSubscriptionUseCase.Result(
+                subscription.getId(), subscription.getEmail(), countryCodes, buildCalendarUrl(subscription));
     }
 
     @Override
@@ -92,20 +79,7 @@ public class SubscriptionService implements CreateSubscriptionUseCase, GetSubscr
                 .filter(Subscription::isActive)
                 .orElseThrow(() -> new EcoSyncException(ErrorCode.SUBSCRIPTION_NOT_FOUND));
 
-        subscriptionPort.softDeleteInterestsBySubscriptionId(subscription.getId());
-
-        Long subscriptionId = subscription.getId();
-        List<SubscriptionInterest> interests = command.countryCodes().stream()
-                .map(code -> {
-                    SubscriptionInterest interest = SubscriptionInterest.builder()
-                            .subscriptionId(subscriptionId)
-                            .interestType(InterestType.COUNTRY)
-                            .interestValue(code)
-                            .build();
-                    return interest;
-                })
-                .toList();
-        subscriptionPort.saveInterests(interests);
+        replaceCountries(subscription.getId(), command.countryCodes());
 
         return new UpdateSubscriptionUseCase.Result(subscription.getId(), buildCalendarUrl(subscription));
     }
@@ -118,6 +92,18 @@ public class SubscriptionService implements CreateSubscriptionUseCase, GetSubscr
 
         subscription.softDelete();
         subscriptionPort.save(subscription);
+    }
+
+    private void replaceCountries(Long subscriptionId, List<String> countryCodes) {
+        subscriptionPort.deleteCountriesBySubscriptionId(subscriptionId);
+
+        List<SubscriptionCountry> countries = countryCodes.stream()
+                .map(code -> (SubscriptionCountry) SubscriptionCountry.builder()
+                        .subscriptionId(subscriptionId)
+                        .countryCode(code)
+                        .build())
+                .toList();
+        subscriptionPort.saveCountries(countries);
     }
 
     private String buildCalendarUrl(Subscription subscription) {

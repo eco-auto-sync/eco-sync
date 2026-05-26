@@ -4,13 +4,12 @@ import com.ecosync.application.exception.EcoSyncException;
 import com.ecosync.application.exception.ErrorCode;
 import com.ecosync.application.port.in.GetCalendarUseCase;
 import com.ecosync.application.port.in.GetCountriesUseCase;
-import com.ecosync.application.port.out.EconomicEventPort;
 import com.ecosync.application.port.out.IcsGeneratorPort;
+import com.ecosync.application.port.out.MarketHolidayPort;
 import com.ecosync.application.port.out.SubscriptionPort;
-import com.ecosync.domain.event.EconomicEvent;
-import com.ecosync.domain.subscription.Country;
+import com.ecosync.domain.event.MarketHoliday;
 import com.ecosync.domain.subscription.Subscription;
-import com.ecosync.domain.subscription.SubscriptionInterest;
+import com.ecosync.domain.subscription.SubscriptionCountry;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,7 +25,7 @@ import java.util.stream.Collectors;
 public class CalendarService implements GetCalendarUseCase {
 
     private final SubscriptionPort subscriptionPort;
-    private final EconomicEventPort economicEventPort;
+    private final MarketHolidayPort marketHolidayPort;
     private final GetCountriesUseCase getCountriesUseCase;
     private final IcsGeneratorPort icsGeneratorPort;
 
@@ -36,9 +35,9 @@ public class CalendarService implements GetCalendarUseCase {
                 .filter(Subscription::isActive)
                 .orElseThrow(() -> new EcoSyncException(ErrorCode.CALENDAR_NOT_FOUND));
 
-        Set<String> countryCodes = subscriptionPort.findActiveInterestsBySubscriptionId(subscription.getId())
+        Set<String> countryCodes = subscriptionPort.findCountriesBySubscriptionId(subscription.getId())
                 .stream()
-                .map(SubscriptionInterest::getInterestValue)
+                .map(SubscriptionCountry::getCountryCode)
                 .collect(Collectors.toSet());
 
         List<String> exchanges = getCountriesUseCase.getCountries().stream()
@@ -46,8 +45,8 @@ public class CalendarService implements GetCalendarUseCase {
                 .flatMap(c -> Arrays.stream(c.exchange().split(",")).map(String::trim))
                 .toList();
 
-        List<EconomicEvent> events = economicEventPort.findHolidaysByExchanges(exchanges);
+        List<MarketHoliday> holidays = marketHolidayPort.findByExchanges(exchanges);
 
-        return new Result(icsGeneratorPort.generate(events));
+        return new Result(icsGeneratorPort.generate(holidays));
     }
 }
