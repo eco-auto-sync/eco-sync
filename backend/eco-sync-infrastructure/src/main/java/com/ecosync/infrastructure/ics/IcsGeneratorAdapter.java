@@ -31,8 +31,8 @@ public class IcsGeneratorAdapter implements IcsGeneratorPort {
         for (MarketHoliday holiday : holidays) {
             try {
                 Date date = new Date(holiday.getEventDate().format(BASIC_DATE));
-                String summary = "[%s] %s".formatted(holiday.getCountryCode(), holiday.getTitle());
-                String description = "국가: %s\n제목: %s\n거래소: %s".formatted(
+                String summary = "[%s] %s (HOLIDAY)".formatted(holiday.getCountryCode(), holiday.getTitle());
+                String description = "국가: %s\n제목: %s\n거래소: %s\n유형: HOLIDAY".formatted(
                         holiday.getCountryCode(), holiday.getTitle(), holiday.getExchange());
                 VEvent vEvent = new VEvent(date, summary);
                 vEvent.getProperties().add(new Uid(holiday.getUid()));
