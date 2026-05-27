@@ -32,7 +32,10 @@ public class SubscriptionController implements SubscriptionApi {
     public CreateSubscriptionResponse create(@RequestBody CreateSubscriptionRequest request) {
         CreateSubscriptionUseCase.Command command = new CreateSubscriptionUseCase.Command(
                 request.email(),
-                request.countryCodes()
+                request.countryCodes(),
+                request.indicatorCategories().stream()
+                        .map(item -> new CreateSubscriptionUseCase.IndicatorCategoryCommand(item.code(), item.impact()))
+                        .toList()
         );
         return CreateSubscriptionResponse.from(createSubscriptionUseCase.create(command));
     }

@@ -10,6 +10,8 @@ import com.ecosync.application.port.in.CancelSubscriptionUseCase;
 import com.ecosync.application.port.in.CreateSubscriptionUseCase;
 import com.ecosync.application.port.in.GetSubscriptionUseCase;
 import com.ecosync.application.port.in.UpdateSubscriptionUseCase;
+import com.ecosync.domain.event.IndicatorCategory;
+import com.ecosync.domain.event.Importance;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -61,12 +63,15 @@ class SubscriptionControllerTest {
         private static final String EMAIL = "test@example.com";
         private static final List<String> COUNTRY_CODES = List.of("KR", "US");
         private static final String CALENDAR_URL = "http://localhost:8080/api/calendar/token-uuid/subscribe";
+        private static final List<CreateSubscriptionRequest.IndicatorCategoryItem> INDICATOR_CATEGORIES = List.of(
+                new CreateSubscriptionRequest.IndicatorCategoryItem(IndicatorCategory.INFLATION, Importance.HIGH)
+        );
 
         @Test
-        @DisplayName("유효한 요청이면 201과 구독 정보를 반환한다")
-        void create_success() throws Exception {
+        @DisplayName("카테고리 없이 유효한 요청이면 201과 구독 정보를 반환한다")
+        void create_withoutCategories_success() throws Exception {
             // given
-            CreateSubscriptionRequest request = new CreateSubscriptionRequest(EMAIL, COUNTRY_CODES);
+            CreateSubscriptionRequest request = new CreateSubscriptionRequest(EMAIL, COUNTRY_CODES, null);
             given(createSubscriptionUseCase.create(any())).willReturn(
                     new CreateSubscriptionUseCase.Result(1L, CALENDAR_URL));
 
@@ -79,14 +84,34 @@ class SubscriptionControllerTest {
                     .andExpect(jsonPath("$.calendarUrl").value(CALENDAR_URL));
 
             then(createSubscriptionUseCase).should().create(
-                    new CreateSubscriptionUseCase.Command(EMAIL, COUNTRY_CODES));
+                    new CreateSubscriptionUseCase.Command(EMAIL, COUNTRY_CODES, List.of()));
+        }
+
+        @Test
+        @DisplayName("카테고리 포함 유효한 요청이면 201과 구독 정보를 반환한다")
+        void create_withCategories_success() throws Exception {
+            // given
+            CreateSubscriptionRequest request = new CreateSubscriptionRequest(EMAIL, COUNTRY_CODES, INDICATOR_CATEGORIES);
+            given(createSubscriptionUseCase.create(any())).willReturn(
+                    new CreateSubscriptionUseCase.Result(1L, CALENDAR_URL));
+
+            // when & then
+            mockMvc.perform(post("/api/subscriptions")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(jsonDataEncoder.encode(request)))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.id").value(1L));
+
+            then(createSubscriptionUseCase).should().create(
+                    new CreateSubscriptionUseCase.Command(EMAIL, COUNTRY_CODES,
+                            List.of(new CreateSubscriptionUseCase.IndicatorCategoryCommand(IndicatorCategory.INFLATION, Importance.HIGH))));
         }
 
         @Test
         @DisplayName("이메일이 없으면 400을 반환한다")
         void create_missingEmail_returns400() throws Exception {
             // given
-            CreateSubscriptionRequest request = new CreateSubscriptionRequest(null, COUNTRY_CODES);
+            CreateSubscriptionRequest request = new CreateSubscriptionRequest(null, COUNTRY_CODES, null);
 
             // when & then
             mockMvc.perform(post("/api/subscriptions")
@@ -102,7 +127,7 @@ class SubscriptionControllerTest {
         @DisplayName("이메일 형식이 올바르지 않으면 400을 반환한다")
         void create_invalidEmail_returns400() throws Exception {
             // given
-            CreateSubscriptionRequest request = new CreateSubscriptionRequest("not-an-email", COUNTRY_CODES);
+            CreateSubscriptionRequest request = new CreateSubscriptionRequest("not-an-email", COUNTRY_CODES, null);
 
             // when & then
             mockMvc.perform(post("/api/subscriptions")
@@ -118,7 +143,7 @@ class SubscriptionControllerTest {
         @DisplayName("국가 코드 목록이 비어 있으면 400을 반환한다")
         void create_emptyCountryCodes_returns400() throws Exception {
             // given
-            CreateSubscriptionRequest request = new CreateSubscriptionRequest(EMAIL, List.of());
+            CreateSubscriptionRequest request = new CreateSubscriptionRequest(EMAIL, List.of(), null);
 
             // when & then
             mockMvc.perform(post("/api/subscriptions")
@@ -131,10 +156,28 @@ class SubscriptionControllerTest {
         }
 
         @Test
+        @DisplayName("잘못된 카테고리 코드가 포함되면 400을 반환한다")
+        void create_invalidCategoryCode_returns400() throws Exception {
+            // given — JSON에 존재하지 않는 enum 값 직접 주입
+            String invalidJson = """
+                    {"email":"test@example.com","countryCodes":["KR"],"indicatorCategories":[{"code":"INVALID","impact":"HIGH"}]}
+                    """;
+
+            // when & then
+            mockMvc.perform(post("/api/subscriptions")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(invalidJson))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("COMMON_001"));
+
+            then(createSubscriptionUseCase).shouldHaveNoInteractions();
+        }
+
+        @Test
         @DisplayName("이미 구독 중인 이메일이면 409를 반환한다")
         void create_duplicateEmail_returns409() throws Exception {
             // given
-            CreateSubscriptionRequest request = new CreateSubscriptionRequest(EMAIL, COUNTRY_CODES);
+            CreateSubscriptionRequest request = new CreateSubscriptionRequest(EMAIL, COUNTRY_CODES, null);
             given(createSubscriptionUseCase.create(any()))
                     .willThrow(new EcoSyncException(ErrorCode.DUPLICATE_SUBSCRIPTION));
 
@@ -152,7 +195,7 @@ class SubscriptionControllerTest {
         @DisplayName("지원하지 않는 국가 코드가 포함되면 400을 반환한다")
         void create_unsupportedCountryCode_returns400() throws Exception {
             // given
-            CreateSubscriptionRequest request = new CreateSubscriptionRequest(EMAIL, List.of("KR", "XX"));
+            CreateSubscriptionRequest request = new CreateSubscriptionRequest(EMAIL, List.of("KR", "XX"), null);
             given(createSubscriptionUseCase.create(any()))
                     .willThrow(new EcoSyncException(ErrorCode.UNSUPPORTED_COUNTRY));
 
