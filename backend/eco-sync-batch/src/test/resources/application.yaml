@@ -17,7 +17,13 @@ spring:
       enabled: true
   batch:
     jdbc:
-      initialize-schema: always
+      initialize-schema: embedded
+    job:
+      enabled: false
+
+fmp:
+  enabled: true
+  api-key: test-key
 
 logging:
   level:

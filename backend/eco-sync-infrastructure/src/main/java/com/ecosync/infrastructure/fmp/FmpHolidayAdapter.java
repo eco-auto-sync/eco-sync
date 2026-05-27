@@ -1,8 +1,7 @@
 package com.ecosync.infrastructure.fmp;
 
 import com.ecosync.application.port.out.FmpHolidayPort;
-import com.ecosync.domain.event.EconomicEvent;
-import com.ecosync.domain.event.EventCategory;
+import com.ecosync.domain.event.MarketHoliday;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -34,7 +33,7 @@ public class FmpHolidayAdapter implements FmpHolidayPort {
     );
 
     @Override
-    public List<EconomicEvent> fetchHolidays(String exchange, LocalDate from, LocalDate to, String apiKey) {
+    public List<MarketHoliday> fetchHolidays(String exchange, LocalDate from, LocalDate to, String apiKey) {
         List<FmpHolidayResponse> responses;
         try {
             responses = fmpRestClient.get()
@@ -56,18 +55,14 @@ public class FmpHolidayAdapter implements FmpHolidayPort {
 
         String countryCode = EXCHANGE_TO_COUNTRY.getOrDefault(exchange, "UNKNOWN");
         return responses.stream()
-                .map(r -> {
-                    EconomicEvent event = EconomicEvent.builder()
-                            .uid("HOLIDAY_" + r.exchange() + "_" + r.date())
-                            .title(r.name())
-                            .eventDate(r.date())
-                            .countryCode(countryCode)
-                            .exchange(r.exchange())
-                            .category(EventCategory.HOLIDAY)
-                            .isClosed(Boolean.TRUE.equals(r.isClosed()))
-                            .build();
-                    return event;
-                })
+                .map(r -> (MarketHoliday) MarketHoliday.builder()
+                        .uid("HOLIDAY_" + r.exchange() + "_" + r.date())
+                        .title(r.name())
+                        .eventDate(r.date())
+                        .countryCode(countryCode)
+                        .exchange(r.exchange())
+                        .isClosed(Boolean.TRUE.equals(r.isClosed()))
+                        .build())
                 .toList();
     }
 }

@@ -4,13 +4,12 @@ import com.ecosync.application.exception.EcoSyncException;
 import com.ecosync.application.exception.ErrorCode;
 import com.ecosync.application.port.in.GetCalendarUseCase;
 import com.ecosync.application.port.in.GetCountriesUseCase;
-import com.ecosync.application.port.out.EconomicEventPort;
 import com.ecosync.application.port.out.IcsGeneratorPort;
+import com.ecosync.application.port.out.MarketHolidayPort;
 import com.ecosync.application.port.out.SubscriptionPort;
 import com.ecosync.domain.subscription.Country;
-import com.ecosync.domain.subscription.InterestType;
 import com.ecosync.domain.subscription.Subscription;
-import com.ecosync.domain.subscription.SubscriptionInterest;
+import com.ecosync.domain.subscription.SubscriptionCountry;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -37,7 +36,7 @@ class CalendarServiceTest {
     private SubscriptionPort subscriptionPort;
 
     @Mock
-    private EconomicEventPort economicEventPort;
+    private MarketHolidayPort marketHolidayPort;
 
     @Mock
     private GetCountriesUseCase getCountriesUseCase;
@@ -65,16 +64,15 @@ class CalendarServiceTest {
             Subscription subscription = Subscription.builder()
                     .id(1L).email("test@example.com").calendarToken(TOKEN).build();
 
-            List<SubscriptionInterest> interests = List.of(
-                    SubscriptionInterest.builder()
-                            .subscriptionId(1L).interestType(InterestType.COUNTRY).interestValue("KR").build()
+            List<SubscriptionCountry> countries = List.of(
+                    SubscriptionCountry.builder().subscriptionId(1L).countryCode("KR").build()
             );
             byte[] icsBytes = "BEGIN:VCALENDAR".getBytes();
 
             given(subscriptionPort.findByCalendarToken(TOKEN)).willReturn(Optional.of(subscription));
-            given(subscriptionPort.findActiveInterestsBySubscriptionId(1L)).willReturn(interests);
+            given(subscriptionPort.findCountriesBySubscriptionId(1L)).willReturn(countries);
             given(getCountriesUseCase.getCountries()).willReturn(SUPPORTED_COUNTRIES);
-            given(economicEventPort.findHolidaysByExchanges(any())).willReturn(List.of());
+            given(marketHolidayPort.findByExchanges(any())).willReturn(List.of());
             given(icsGeneratorPort.generate(any())).willReturn(icsBytes);
 
             // when
@@ -82,7 +80,7 @@ class CalendarServiceTest {
 
             // then
             assertThat(result.icsContent()).isEqualTo(icsBytes);
-            then(economicEventPort).should().findHolidaysByExchanges(List.of("KRX"));
+            then(marketHolidayPort).should().findByExchanges(List.of("KRX"));
         }
 
         @Test
@@ -92,22 +90,21 @@ class CalendarServiceTest {
             Subscription subscription = Subscription.builder()
                     .id(1L).email("test@example.com").calendarToken(TOKEN).build();
 
-            List<SubscriptionInterest> interests = List.of(
-                    SubscriptionInterest.builder()
-                            .subscriptionId(1L).interestType(InterestType.COUNTRY).interestValue("US").build()
+            List<SubscriptionCountry> countries = List.of(
+                    SubscriptionCountry.builder().subscriptionId(1L).countryCode("US").build()
             );
 
             given(subscriptionPort.findByCalendarToken(TOKEN)).willReturn(Optional.of(subscription));
-            given(subscriptionPort.findActiveInterestsBySubscriptionId(1L)).willReturn(interests);
+            given(subscriptionPort.findCountriesBySubscriptionId(1L)).willReturn(countries);
             given(getCountriesUseCase.getCountries()).willReturn(SUPPORTED_COUNTRIES);
-            given(economicEventPort.findHolidaysByExchanges(any())).willReturn(List.of());
+            given(marketHolidayPort.findByExchanges(any())).willReturn(List.of());
             given(icsGeneratorPort.generate(any())).willReturn(new byte[0]);
 
             // when
             sut.getCalendar(TOKEN);
 
             // then
-            then(economicEventPort).should().findHolidaysByExchanges(
+            then(marketHolidayPort).should().findByExchanges(
                     argThat(exchanges -> exchanges.containsAll(List.of("NYSE", "NASDAQ")) && exchanges.size() == 2)
             );
         }
@@ -124,7 +121,7 @@ class CalendarServiceTest {
                     .extracting(e -> ((EcoSyncException) e).getErrorCode())
                     .isEqualTo(ErrorCode.CALENDAR_NOT_FOUND);
 
-            then(subscriptionPort).should(never()).findActiveInterestsBySubscriptionId(any());
+            then(subscriptionPort).should(never()).findCountriesBySubscriptionId(any());
         }
 
         @Test
@@ -143,7 +140,7 @@ class CalendarServiceTest {
                     .extracting(e -> ((EcoSyncException) e).getErrorCode())
                     .isEqualTo(ErrorCode.CALENDAR_NOT_FOUND);
 
-            then(subscriptionPort).should(never()).findActiveInterestsBySubscriptionId(any());
+            then(subscriptionPort).should(never()).findCountriesBySubscriptionId(any());
         }
     }
 }
