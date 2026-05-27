@@ -11,6 +11,7 @@ import com.ecosync.application.port.out.SubscriptionPort;
 import com.ecosync.domain.subscription.Country;
 import com.ecosync.domain.subscription.Subscription;
 import com.ecosync.domain.subscription.SubscriptionCountry;
+import com.ecosync.domain.subscription.SubscriptionIndicatorCategory;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -51,6 +52,7 @@ public class SubscriptionService implements CreateSubscriptionUseCase, GetSubscr
         }
 
         replaceCountries(subscription.getId(), command.countryCodes());
+        replaceIndicatorCategories(subscription.getId(), command.indicatorCategories());
 
         return new CreateSubscriptionUseCase.Result(subscription.getId(), buildCalendarUrl(subscription));
     }
@@ -92,6 +94,18 @@ public class SubscriptionService implements CreateSubscriptionUseCase, GetSubscr
 
         subscription.softDelete();
         subscriptionPort.save(subscription);
+    }
+
+    private void replaceIndicatorCategories(Long subscriptionId, List<CreateSubscriptionUseCase.IndicatorCategoryCommand> commands) {
+        subscriptionPort.deleteIndicatorCategoriesBySubscriptionId(subscriptionId);
+        List<SubscriptionIndicatorCategory> categories = commands.stream()
+                .map(cmd -> (SubscriptionIndicatorCategory) SubscriptionIndicatorCategory.builder()
+                        .subscriptionId(subscriptionId)
+                        .indicatorCategory(cmd.category())
+                        .impact(cmd.impact())
+                        .build())
+                .toList();
+        subscriptionPort.saveIndicatorCategories(categories);
     }
 
     private void replaceCountries(Long subscriptionId, List<String> countryCodes) {

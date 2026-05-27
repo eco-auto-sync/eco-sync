@@ -2,15 +2,19 @@ package com.ecosync.application.service;
 
 import com.ecosync.application.exception.EcoSyncException;
 import com.ecosync.application.exception.ErrorCode;
+import com.ecosync.application.port.in.CreateSubscriptionUseCase;
 import com.ecosync.application.port.in.CreateSubscriptionUseCase.Command;
 import com.ecosync.application.port.in.CreateSubscriptionUseCase.Result;
 import com.ecosync.application.port.in.GetCountriesUseCase;
 import com.ecosync.application.port.in.GetSubscriptionUseCase;
 import com.ecosync.application.port.in.UpdateSubscriptionUseCase;
 import com.ecosync.application.port.out.SubscriptionPort;
+import com.ecosync.domain.event.IndicatorCategory;
+import com.ecosync.domain.event.Importance;
 import com.ecosync.domain.subscription.Country;
 import com.ecosync.domain.subscription.Subscription;
 import com.ecosync.domain.subscription.SubscriptionCountry;
+import com.ecosync.domain.subscription.SubscriptionIndicatorCategory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -48,6 +52,9 @@ class SubscriptionServiceTest {
     @Captor
     private ArgumentCaptor<List<SubscriptionCountry>> countriesCaptor;
 
+    @Captor
+    private ArgumentCaptor<List<SubscriptionIndicatorCategory>> indicatorCategoriesCaptor;
+
     private static final String EMAIL = "test@example.com";
     private static final List<String> COUNTRY_CODES = List.of("KR", "US");
     private static final List<Country> SUPPORTED_COUNTRIES = List.of(
@@ -68,7 +75,7 @@ class SubscriptionServiceTest {
         @DisplayName("신규 이메일이면 구독을 생성하고 국가를 저장한다")
         void create_newEmail_savesSubscriptionAndCountries() {
             // given
-            Command command = new Command(EMAIL, COUNTRY_CODES);
+            Command command = new Command(EMAIL, COUNTRY_CODES, List.of());
             Subscription savedSubscription = Subscription.builder()
                     .id(1L)
                     .email(EMAIL)
@@ -91,10 +98,35 @@ class SubscriptionServiceTest {
         }
 
         @Test
+        @DisplayName("카테고리를 포함하면 indicatorCategories가 저장된다")
+        void create_withCategories_savesIndicatorCategories() {
+            // given
+            List<CreateSubscriptionUseCase.IndicatorCategoryCommand> categories = List.of(
+                    new CreateSubscriptionUseCase.IndicatorCategoryCommand(IndicatorCategory.INFLATION, Importance.HIGH)
+            );
+            Command command = new Command(EMAIL, COUNTRY_CODES, categories);
+            Subscription savedSubscription = Subscription.builder()
+                    .id(1L).email(EMAIL).calendarToken("token-uuid").build();
+
+            given(getCountriesUseCase.getCountries()).willReturn(SUPPORTED_COUNTRIES);
+            given(subscriptionPort.findByEmail(EMAIL)).willReturn(Optional.empty());
+            given(subscriptionPort.save(any())).willReturn(savedSubscription);
+
+            // when
+            sut.create(command);
+
+            // then
+            then(subscriptionPort).should().saveIndicatorCategories(indicatorCategoriesCaptor.capture());
+            assertThat(indicatorCategoriesCaptor.getValue()).hasSize(1);
+            assertThat(indicatorCategoriesCaptor.getValue().get(0).getIndicatorCategory()).isEqualTo(IndicatorCategory.INFLATION);
+            assertThat(indicatorCategoriesCaptor.getValue().get(0).getImpact()).isEqualTo(Importance.HIGH);
+        }
+
+        @Test
         @DisplayName("국가는 요청한 국가 코드 수만큼 저장된다")
         void create_savesCountriesMatchingCountryCodes() {
             // given
-            Command command = new Command(EMAIL, COUNTRY_CODES);
+            Command command = new Command(EMAIL, COUNTRY_CODES, List.of());
             Subscription savedSubscription = Subscription.builder()
                     .id(1L).email(EMAIL).calendarToken("token-uuid").build();
 
@@ -114,7 +146,7 @@ class SubscriptionServiceTest {
         @DisplayName("이미 구독 중인 이메일이면 DUPLICATE_SUBSCRIPTION 예외를 던진다")
         void create_activeEmail_throwsDuplicateSubscription() {
             // given
-            Command command = new Command(EMAIL, COUNTRY_CODES);
+            Command command = new Command(EMAIL, COUNTRY_CODES, List.of());
             Subscription activeSubscription = Subscription.builder()
                     .id(1L).email(EMAIL).calendarToken("token-uuid").build();
 
@@ -134,7 +166,7 @@ class SubscriptionServiceTest {
         @DisplayName("소프트딜리트된 구독이면 복원 후 국가를 교체한다")
         void create_softDeletedEmail_restoresSubscription() {
             // given
-            Command command = new Command(EMAIL, COUNTRY_CODES);
+            Command command = new Command(EMAIL, COUNTRY_CODES, List.of());
             Subscription deletedSubscription = Subscription.builder()
                     .id(1L).email(EMAIL).calendarToken("token-uuid").build();
             deletedSubscription.softDelete();
@@ -161,7 +193,7 @@ class SubscriptionServiceTest {
         @DisplayName("지원하지 않는 국가 코드가 포함되면 UNSUPPORTED_COUNTRY 예외를 던진다")
         void create_unsupportedCountryCode_throwsUnsupportedCountry() {
             // given
-            Command command = new Command(EMAIL, List.of("KR", "XX"));
+            Command command = new Command(EMAIL, List.of("KR", "XX"), List.of());
 
             given(getCountriesUseCase.getCountries()).willReturn(SUPPORTED_COUNTRIES);
 
