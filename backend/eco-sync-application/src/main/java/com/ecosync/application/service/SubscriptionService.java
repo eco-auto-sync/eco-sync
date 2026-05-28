@@ -6,6 +6,7 @@ import com.ecosync.application.port.in.CancelSubscriptionUseCase;
 import com.ecosync.application.port.in.CreateSubscriptionUseCase;
 import com.ecosync.application.port.in.GetCountriesUseCase;
 import com.ecosync.application.port.in.GetSubscriptionUseCase;
+import com.ecosync.application.port.in.IndicatorCategoryCommand;
 import com.ecosync.application.port.in.UpdateSubscriptionUseCase;
 import com.ecosync.application.port.out.SubscriptionPort;
 import com.ecosync.domain.subscription.Country;
@@ -82,6 +83,7 @@ public class SubscriptionService implements CreateSubscriptionUseCase, GetSubscr
                 .orElseThrow(() -> new EcoSyncException(ErrorCode.SUBSCRIPTION_NOT_FOUND));
 
         replaceCountries(subscription.getId(), command.countryCodes());
+        replaceIndicatorCategories(subscription.getId(), command.indicatorCategories());
 
         return new UpdateSubscriptionUseCase.Result(subscription.getId(), buildCalendarUrl(subscription));
     }
@@ -96,7 +98,7 @@ public class SubscriptionService implements CreateSubscriptionUseCase, GetSubscr
         subscriptionPort.save(subscription);
     }
 
-    private void replaceIndicatorCategories(Long subscriptionId, List<CreateSubscriptionUseCase.IndicatorCategoryCommand> commands) {
+    private void replaceIndicatorCategories(Long subscriptionId, List<IndicatorCategoryCommand> commands) {
         subscriptionPort.deleteIndicatorCategoriesBySubscriptionId(subscriptionId);
         List<SubscriptionIndicatorCategory> categories = commands.stream()
                 .map(cmd -> (SubscriptionIndicatorCategory) SubscriptionIndicatorCategory.builder()

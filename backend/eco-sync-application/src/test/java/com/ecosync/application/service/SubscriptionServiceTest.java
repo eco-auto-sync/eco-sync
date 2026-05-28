@@ -7,6 +7,7 @@ import com.ecosync.application.port.in.CreateSubscriptionUseCase.Command;
 import com.ecosync.application.port.in.CreateSubscriptionUseCase.Result;
 import com.ecosync.application.port.in.GetCountriesUseCase;
 import com.ecosync.application.port.in.GetSubscriptionUseCase;
+import com.ecosync.application.port.in.IndicatorCategoryCommand;
 import com.ecosync.application.port.in.UpdateSubscriptionUseCase;
 import com.ecosync.application.port.out.SubscriptionPort;
 import com.ecosync.domain.event.IndicatorCategory;
@@ -101,8 +102,8 @@ class SubscriptionServiceTest {
         @DisplayName("카테고리를 포함하면 indicatorCategories가 저장된다")
         void create_withCategories_savesIndicatorCategories() {
             // given
-            List<CreateSubscriptionUseCase.IndicatorCategoryCommand> categories = List.of(
-                    new CreateSubscriptionUseCase.IndicatorCategoryCommand(IndicatorCategory.INFLATION, Importance.HIGH)
+            List<IndicatorCategoryCommand> categories = List.of(
+                    new IndicatorCategoryCommand(IndicatorCategory.INFLATION, Importance.HIGH)
             );
             Command command = new Command(EMAIL, COUNTRY_CODES, categories);
             Subscription savedSubscription = Subscription.builder()
@@ -271,7 +272,7 @@ class SubscriptionServiceTest {
         @DisplayName("활성 구독이 있으면 국가를 교체하고 결과를 반환한다")
         void update_activeSubscription_replacesCountries() {
             // given
-            UpdateSubscriptionUseCase.Command command = new UpdateSubscriptionUseCase.Command(1L, COUNTRY_CODES);
+            UpdateSubscriptionUseCase.Command command = new UpdateSubscriptionUseCase.Command(1L, COUNTRY_CODES, List.of());
             Subscription subscription = Subscription.builder()
                     .id(1L).email(EMAIL).calendarToken("token-uuid").build();
 
@@ -293,7 +294,7 @@ class SubscriptionServiceTest {
         @DisplayName("국가는 요청한 국가 코드 수만큼 저장된다")
         void update_savesCountriesMatchingCountryCodes() {
             // given
-            UpdateSubscriptionUseCase.Command command = new UpdateSubscriptionUseCase.Command(1L, COUNTRY_CODES);
+            UpdateSubscriptionUseCase.Command command = new UpdateSubscriptionUseCase.Command(1L, COUNTRY_CODES, List.of());
             Subscription subscription = Subscription.builder()
                     .id(1L).email(EMAIL).calendarToken("token-uuid").build();
 
@@ -312,7 +313,7 @@ class SubscriptionServiceTest {
         @DisplayName("구독이 없으면 SUBSCRIPTION_NOT_FOUND 예외를 던진다")
         void update_notFound_throwsSubscriptionNotFound() {
             // given
-            UpdateSubscriptionUseCase.Command command = new UpdateSubscriptionUseCase.Command(1L, COUNTRY_CODES);
+            UpdateSubscriptionUseCase.Command command = new UpdateSubscriptionUseCase.Command(1L, COUNTRY_CODES, List.of());
 
             given(getCountriesUseCase.getCountries()).willReturn(SUPPORTED_COUNTRIES);
             given(subscriptionPort.findById(1L)).willReturn(Optional.empty());
@@ -330,7 +331,7 @@ class SubscriptionServiceTest {
         @DisplayName("소프트딜리트된 구독이면 SUBSCRIPTION_NOT_FOUND 예외를 던진다")
         void update_softDeletedSubscription_throwsSubscriptionNotFound() {
             // given
-            UpdateSubscriptionUseCase.Command command = new UpdateSubscriptionUseCase.Command(1L, COUNTRY_CODES);
+            UpdateSubscriptionUseCase.Command command = new UpdateSubscriptionUseCase.Command(1L, COUNTRY_CODES, List.of());
             Subscription deletedSubscription = Subscription.builder()
                     .id(1L).email(EMAIL).calendarToken("token-uuid").build();
             deletedSubscription.softDelete();
@@ -351,7 +352,7 @@ class SubscriptionServiceTest {
         @DisplayName("지원하지 않는 국가 코드가 포함되면 UNSUPPORTED_COUNTRY 예외를 던진다")
         void update_unsupportedCountryCode_throwsUnsupportedCountry() {
             // given
-            UpdateSubscriptionUseCase.Command command = new UpdateSubscriptionUseCase.Command(1L, List.of("KR", "XX"));
+            UpdateSubscriptionUseCase.Command command = new UpdateSubscriptionUseCase.Command(1L, List.of("KR", "XX"), List.of());
 
             given(getCountriesUseCase.getCountries()).willReturn(SUPPORTED_COUNTRIES);
 
