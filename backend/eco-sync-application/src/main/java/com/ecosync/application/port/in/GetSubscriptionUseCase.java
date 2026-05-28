@@ -6,7 +6,8 @@ public interface GetSubscriptionUseCase {
 
     record Query(String email) {}
 
-    record Result(Long id, String email, List<String> countryCodes, String calendarUrl) {}
+    record Result(Long id, String email, List<String> countryCodes,
+                  List<IndicatorCategoryCommand> indicatorCategories, String calendarUrl) {}
 
     Result getByEmail(Query query);
 }

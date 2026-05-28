@@ -391,6 +391,7 @@ class SubscriptionServiceTest {
 
             given(subscriptionPort.findByEmail(EMAIL)).willReturn(Optional.of(subscription));
             given(subscriptionPort.findCountriesBySubscriptionId(1L)).willReturn(countries);
+            given(subscriptionPort.findIndicatorCategoriesBySubscriptionId(1L)).willReturn(List.of());
 
             // when
             GetSubscriptionUseCase.Result result = sut.getByEmail(QUERY);
@@ -399,6 +400,7 @@ class SubscriptionServiceTest {
             assertThat(result.id()).isEqualTo(1L);
             assertThat(result.email()).isEqualTo(EMAIL);
             assertThat(result.countryCodes()).containsExactlyElementsOf(COUNTRY_CODES);
+            assertThat(result.indicatorCategories()).isEmpty();
             assertThat(result.calendarUrl()).isEqualTo("http://localhost:8080/api/calendar/token-uuid/subscribe");
         }
 

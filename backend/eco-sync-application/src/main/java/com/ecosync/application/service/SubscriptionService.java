@@ -70,8 +70,15 @@ public class SubscriptionService implements CreateSubscriptionUseCase, GetSubscr
                 .map(SubscriptionCountry::getCountryCode)
                 .toList();
 
+        List<IndicatorCategoryCommand> indicatorCategories = subscriptionPort
+                .findIndicatorCategoriesBySubscriptionId(subscription.getId())
+                .stream()
+                .map(c -> new IndicatorCategoryCommand(c.getIndicatorCategory(), c.getImpact()))
+                .toList();
+
         return new GetSubscriptionUseCase.Result(
-                subscription.getId(), subscription.getEmail(), countryCodes, buildCalendarUrl(subscription));
+                subscription.getId(), subscription.getEmail(), countryCodes,
+                indicatorCategories, buildCalendarUrl(subscription));
     }
 
     @Override
