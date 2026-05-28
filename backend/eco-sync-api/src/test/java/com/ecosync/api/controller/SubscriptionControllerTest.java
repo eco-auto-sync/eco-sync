@@ -9,6 +9,7 @@ import com.ecosync.api.dto.request.UpdateSubscriptionRequest;
 import com.ecosync.application.port.in.CancelSubscriptionUseCase;
 import com.ecosync.application.port.in.CreateSubscriptionUseCase;
 import com.ecosync.application.port.in.GetSubscriptionUseCase;
+import com.ecosync.application.port.in.IndicatorCategoryCommand;
 import com.ecosync.application.port.in.UpdateSubscriptionUseCase;
 import com.ecosync.domain.event.IndicatorCategory;
 import com.ecosync.domain.event.Importance;
@@ -104,7 +105,7 @@ class SubscriptionControllerTest {
 
             then(createSubscriptionUseCase).should().create(
                     new CreateSubscriptionUseCase.Command(EMAIL, COUNTRY_CODES,
-                            List.of(new CreateSubscriptionUseCase.IndicatorCategoryCommand(IndicatorCategory.INFLATION, Importance.HIGH))));
+                            List.of(new IndicatorCategoryCommand(IndicatorCategory.INFLATION, Importance.HIGH))));
         }
 
         @Test
@@ -251,10 +252,10 @@ class SubscriptionControllerTest {
         private static final String CALENDAR_URL = "http://localhost:8080/api/calendar/token-uuid/subscribe";
 
         @Test
-        @DisplayName("유효한 요청이면 200과 수정된 구독 정보를 반환한다")
-        void update_success() throws Exception {
+        @DisplayName("카테고리 없이 유효한 요청이면 200과 수정된 구독 정보를 반환한다")
+        void update_withoutCategories_success() throws Exception {
             // given
-            UpdateSubscriptionRequest request = new UpdateSubscriptionRequest(COUNTRY_CODES);
+            UpdateSubscriptionRequest request = new UpdateSubscriptionRequest(COUNTRY_CODES, null);
             given(updateSubscriptionUseCase.update(any())).willReturn(
                     new UpdateSubscriptionUseCase.Result(ID, CALENDAR_URL));
 
@@ -267,14 +268,35 @@ class SubscriptionControllerTest {
                     .andExpect(jsonPath("$.calendarUrl").value(CALENDAR_URL));
 
             then(updateSubscriptionUseCase).should().update(
-                    new UpdateSubscriptionUseCase.Command(ID, COUNTRY_CODES));
+                    new UpdateSubscriptionUseCase.Command(ID, COUNTRY_CODES, List.of()));
+        }
+
+        @Test
+        @DisplayName("카테고리 포함 유효한 요청이면 200과 수정된 구독 정보를 반환한다")
+        void update_withCategories_success() throws Exception {
+            // given
+            UpdateSubscriptionRequest request = new UpdateSubscriptionRequest(COUNTRY_CODES,
+                    List.of(new UpdateSubscriptionRequest.IndicatorCategoryItem(IndicatorCategory.GROWTH, Importance.MEDIUM)));
+            given(updateSubscriptionUseCase.update(any())).willReturn(
+                    new UpdateSubscriptionUseCase.Result(ID, CALENDAR_URL));
+
+            // when & then
+            mockMvc.perform(put("/api/subscriptions/{id}", ID)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(jsonDataEncoder.encode(request)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.id").value(ID));
+
+            then(updateSubscriptionUseCase).should().update(
+                    new UpdateSubscriptionUseCase.Command(ID, COUNTRY_CODES,
+                            List.of(new IndicatorCategoryCommand(IndicatorCategory.GROWTH, Importance.MEDIUM))));
         }
 
         @Test
         @DisplayName("국가 코드 목록이 비어 있으면 400을 반환한다")
         void update_emptyCountryCodes_returns400() throws Exception {
             // given
-            UpdateSubscriptionRequest request = new UpdateSubscriptionRequest(List.of());
+            UpdateSubscriptionRequest request = new UpdateSubscriptionRequest(List.of(), null);
 
             // when & then
             mockMvc.perform(put("/api/subscriptions/{id}", ID)
@@ -290,7 +312,7 @@ class SubscriptionControllerTest {
         @DisplayName("구독이 없으면 404를 반환한다")
         void update_notFound_returns404() throws Exception {
             // given
-            UpdateSubscriptionRequest request = new UpdateSubscriptionRequest(COUNTRY_CODES);
+            UpdateSubscriptionRequest request = new UpdateSubscriptionRequest(COUNTRY_CODES, null);
             given(updateSubscriptionUseCase.update(any()))
                     .willThrow(new EcoSyncException(ErrorCode.SUBSCRIPTION_NOT_FOUND));
 
@@ -308,7 +330,7 @@ class SubscriptionControllerTest {
         @DisplayName("지원하지 않는 국가 코드가 포함되면 400을 반환한다")
         void update_unsupportedCountryCode_returns400() throws Exception {
             // given
-            UpdateSubscriptionRequest request = new UpdateSubscriptionRequest(List.of("KR", "XX"));
+            UpdateSubscriptionRequest request = new UpdateSubscriptionRequest(List.of("KR", "XX"), null);
             given(updateSubscriptionUseCase.update(any()))
                     .willThrow(new EcoSyncException(ErrorCode.UNSUPPORTED_COUNTRY));
 

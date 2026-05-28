@@ -9,6 +9,7 @@ import com.ecosync.api.swagger.SubscriptionApi;
 import com.ecosync.application.port.in.CancelSubscriptionUseCase;
 import com.ecosync.application.port.in.CreateSubscriptionUseCase;
 import com.ecosync.application.port.in.GetSubscriptionUseCase;
+import com.ecosync.application.port.in.IndicatorCategoryCommand;
 import com.ecosync.application.port.in.UpdateSubscriptionUseCase;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -34,7 +35,7 @@ public class SubscriptionController implements SubscriptionApi {
                 request.email(),
                 request.countryCodes(),
                 request.indicatorCategories().stream()
-                        .map(item -> new CreateSubscriptionUseCase.IndicatorCategoryCommand(item.code(), item.impact()))
+                        .map(item -> new IndicatorCategoryCommand(item.code(), item.impact()))
                         .toList()
         );
         return CreateSubscriptionResponse.from(createSubscriptionUseCase.create(command));
@@ -44,7 +45,13 @@ public class SubscriptionController implements SubscriptionApi {
     @PutMapping("/{id}")
     public UpdateSubscriptionResponse update(@PathVariable Long id,
                                              @RequestBody UpdateSubscriptionRequest request) {
-        UpdateSubscriptionUseCase.Command command = new UpdateSubscriptionUseCase.Command(id, request.countryCodes());
+        UpdateSubscriptionUseCase.Command command = new UpdateSubscriptionUseCase.Command(
+                id,
+                request.countryCodes(),
+                request.indicatorCategories().stream()
+                        .map(item -> new IndicatorCategoryCommand(item.code(), item.impact()))
+                        .toList()
+        );
         return UpdateSubscriptionResponse.from(updateSubscriptionUseCase.update(command));
     }
 
