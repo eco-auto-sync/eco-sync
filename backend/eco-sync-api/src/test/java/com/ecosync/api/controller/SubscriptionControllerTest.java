@@ -354,11 +354,11 @@ class SubscriptionControllerTest {
         private static final String CALENDAR_URL = "http://localhost:8080/api/calendar/token-uuid/subscribe";
 
         @Test
-        @DisplayName("유효한 이메일이면 200과 구독 정보를 반환한다")
-        void getByEmail_success() throws Exception {
+        @DisplayName("유효한 이메일이면 200과 구독 정보를 반환한다 (카테고리 없음)")
+        void getByEmail_success_withoutCategories() throws Exception {
             // given
             given(getSubscriptionUseCase.getByEmail(any())).willReturn(
-                    new GetSubscriptionUseCase.Result(1L, EMAIL, COUNTRY_CODES, CALENDAR_URL));
+                    new GetSubscriptionUseCase.Result(1L, EMAIL, COUNTRY_CODES, List.of(), CALENDAR_URL));
 
             // when & then
             mockMvc.perform(get("/api/subscriptions").param("email", EMAIL))
@@ -366,7 +366,27 @@ class SubscriptionControllerTest {
                     .andExpect(jsonPath("$.id").value(1L))
                     .andExpect(jsonPath("$.email").value(EMAIL))
                     .andExpect(jsonPath("$.countryCodes").isArray())
+                    .andExpect(jsonPath("$.indicatorCategories").isArray())
                     .andExpect(jsonPath("$.calendarUrl").value(CALENDAR_URL));
+
+            then(getSubscriptionUseCase).should().getByEmail(new GetSubscriptionUseCase.Query(EMAIL));
+        }
+
+        @Test
+        @DisplayName("유효한 이메일이면 200과 카테고리 포함 구독 정보를 반환한다")
+        void getByEmail_success_withCategories() throws Exception {
+            // given
+            List<IndicatorCategoryCommand> categories = List.of(
+                    new IndicatorCategoryCommand(IndicatorCategory.INFLATION, Importance.HIGH));
+            given(getSubscriptionUseCase.getByEmail(any())).willReturn(
+                    new GetSubscriptionUseCase.Result(1L, EMAIL, COUNTRY_CODES, categories, CALENDAR_URL));
+
+            // when & then
+            mockMvc.perform(get("/api/subscriptions").param("email", EMAIL))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.indicatorCategories.length()").value(1))
+                    .andExpect(jsonPath("$.indicatorCategories[0].code").value("INFLATION"))
+                    .andExpect(jsonPath("$.indicatorCategories[0].impact").value("HIGH"));
 
             then(getSubscriptionUseCase).should().getByEmail(new GetSubscriptionUseCase.Query(EMAIL));
         }
