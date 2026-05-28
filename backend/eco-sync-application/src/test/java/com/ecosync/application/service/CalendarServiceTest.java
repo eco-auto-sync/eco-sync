@@ -4,12 +4,16 @@ import com.ecosync.application.exception.EcoSyncException;
 import com.ecosync.application.exception.ErrorCode;
 import com.ecosync.application.port.in.GetCalendarUseCase;
 import com.ecosync.application.port.in.GetCountriesUseCase;
+import com.ecosync.application.port.out.EconomicIndicatorPort;
 import com.ecosync.application.port.out.IcsGeneratorPort;
 import com.ecosync.application.port.out.MarketHolidayPort;
 import com.ecosync.application.port.out.SubscriptionPort;
+import com.ecosync.domain.event.IndicatorCategory;
+import com.ecosync.domain.event.Importance;
 import com.ecosync.domain.subscription.Country;
 import com.ecosync.domain.subscription.Subscription;
 import com.ecosync.domain.subscription.SubscriptionCountry;
+import com.ecosync.domain.subscription.SubscriptionIndicatorCategory;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -37,6 +41,9 @@ class CalendarServiceTest {
 
     @Mock
     private MarketHolidayPort marketHolidayPort;
+
+    @Mock
+    private EconomicIndicatorPort economicIndicatorPort;
 
     @Mock
     private GetCountriesUseCase getCountriesUseCase;
@@ -71,9 +78,10 @@ class CalendarServiceTest {
 
             given(subscriptionPort.findByCalendarToken(TOKEN)).willReturn(Optional.of(subscription));
             given(subscriptionPort.findCountriesBySubscriptionId(1L)).willReturn(countries);
+            given(subscriptionPort.findIndicatorCategoriesBySubscriptionId(1L)).willReturn(List.of());
             given(getCountriesUseCase.getCountries()).willReturn(SUPPORTED_COUNTRIES);
             given(marketHolidayPort.findByExchanges(any())).willReturn(List.of());
-            given(icsGeneratorPort.generate(any())).willReturn(icsBytes);
+            given(icsGeneratorPort.generate(any(), any())).willReturn(icsBytes);
 
             // when
             GetCalendarUseCase.Result result = sut.getCalendar(TOKEN);
@@ -96,9 +104,10 @@ class CalendarServiceTest {
 
             given(subscriptionPort.findByCalendarToken(TOKEN)).willReturn(Optional.of(subscription));
             given(subscriptionPort.findCountriesBySubscriptionId(1L)).willReturn(countries);
+            given(subscriptionPort.findIndicatorCategoriesBySubscriptionId(1L)).willReturn(List.of());
             given(getCountriesUseCase.getCountries()).willReturn(SUPPORTED_COUNTRIES);
             given(marketHolidayPort.findByExchanges(any())).willReturn(List.of());
-            given(icsGeneratorPort.generate(any())).willReturn(new byte[0]);
+            given(icsGeneratorPort.generate(any(), any())).willReturn(new byte[0]);
 
             // when
             sut.getCalendar(TOKEN);
@@ -106,6 +115,40 @@ class CalendarServiceTest {
             // then
             then(marketHolidayPort).should().findByExchanges(
                     argThat(exchanges -> exchanges.containsAll(List.of("NYSE", "NASDAQ")) && exchanges.size() == 2)
+            );
+        }
+
+        @Test
+        @DisplayName("카테고리가 구독되어 있으면 경제지표를 조회해 ICS에 포함한다")
+        void getCalendar_withIndicatorCategories_queriesIndicators() {
+            // given
+            Subscription subscription = Subscription.builder()
+                    .id(1L).email("test@example.com").calendarToken(TOKEN).build();
+            List<SubscriptionCountry> countries = List.of(
+                    SubscriptionCountry.builder().subscriptionId(1L).countryCode("US").build()
+            );
+            SubscriptionIndicatorCategory category = SubscriptionIndicatorCategory.builder()
+                    .subscriptionId(1L)
+                    .indicatorCategory(IndicatorCategory.INFLATION)
+                    .impact(Importance.HIGH)
+                    .build();
+
+            given(subscriptionPort.findByCalendarToken(TOKEN)).willReturn(Optional.of(subscription));
+            given(subscriptionPort.findCountriesBySubscriptionId(1L)).willReturn(countries);
+            given(subscriptionPort.findIndicatorCategoriesBySubscriptionId(1L)).willReturn(List.of(category));
+            given(getCountriesUseCase.getCountries()).willReturn(SUPPORTED_COUNTRIES);
+            given(marketHolidayPort.findByExchanges(any())).willReturn(List.of());
+            given(economicIndicatorPort.findByCountryCodesAndCategoryAndImpacts(any(), any(), any())).willReturn(List.of());
+            given(icsGeneratorPort.generate(any(), any())).willReturn(new byte[0]);
+
+            // when
+            sut.getCalendar(TOKEN);
+
+            // then
+            then(economicIndicatorPort).should().findByCountryCodesAndCategoryAndImpacts(
+                    argThat(codes -> codes.contains("US")),
+                    argThat(cat -> cat == IndicatorCategory.INFLATION),
+                    argThat(impacts -> impacts.equals(Importance.HIGH.allowedSet()))
             );
         }
 
@@ -122,6 +165,7 @@ class CalendarServiceTest {
                     .isEqualTo(ErrorCode.CALENDAR_NOT_FOUND);
 
             then(subscriptionPort).should(never()).findCountriesBySubscriptionId(any());
+            then(economicIndicatorPort).shouldHaveNoInteractions();
         }
 
         @Test
@@ -141,6 +185,7 @@ class CalendarServiceTest {
                     .isEqualTo(ErrorCode.CALENDAR_NOT_FOUND);
 
             then(subscriptionPort).should(never()).findCountriesBySubscriptionId(any());
+            then(economicIndicatorPort).shouldHaveNoInteractions();
         }
     }
 }

@@ -4,12 +4,15 @@ import com.ecosync.application.exception.EcoSyncException;
 import com.ecosync.application.exception.ErrorCode;
 import com.ecosync.application.port.in.GetCalendarUseCase;
 import com.ecosync.application.port.in.GetCountriesUseCase;
+import com.ecosync.application.port.out.EconomicIndicatorPort;
 import com.ecosync.application.port.out.IcsGeneratorPort;
 import com.ecosync.application.port.out.MarketHolidayPort;
 import com.ecosync.application.port.out.SubscriptionPort;
+import com.ecosync.domain.event.EconomicIndicator;
 import com.ecosync.domain.event.MarketHoliday;
 import com.ecosync.domain.subscription.Subscription;
 import com.ecosync.domain.subscription.SubscriptionCountry;
+import com.ecosync.domain.subscription.SubscriptionIndicatorCategory;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +29,7 @@ public class CalendarService implements GetCalendarUseCase {
 
     private final SubscriptionPort subscriptionPort;
     private final MarketHolidayPort marketHolidayPort;
+    private final EconomicIndicatorPort economicIndicatorPort;
     private final GetCountriesUseCase getCountriesUseCase;
     private final IcsGeneratorPort icsGeneratorPort;
 
@@ -47,6 +51,16 @@ public class CalendarService implements GetCalendarUseCase {
 
         List<MarketHoliday> holidays = marketHolidayPort.findByExchanges(exchanges);
 
-        return new Result(icsGeneratorPort.generate(holidays));
+        List<SubscriptionIndicatorCategory> indicatorCategories =
+                subscriptionPort.findIndicatorCategoriesBySubscriptionId(subscription.getId());
+
+        List<EconomicIndicator> indicators = indicatorCategories.stream()
+                .flatMap(cat -> economicIndicatorPort
+                        .findByCountryCodesAndCategoryAndImpacts(
+                                countryCodes, cat.getIndicatorCategory(), cat.getImpact().allowedSet())
+                        .stream())
+                .toList();
+
+        return new Result(icsGeneratorPort.generate(holidays, indicators));
     }
 }
