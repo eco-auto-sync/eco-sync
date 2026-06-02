@@ -3,9 +3,11 @@ package com.ecosync.infrastructure.persistence.adapter;
 import com.ecosync.application.port.out.SubscriptionPort;
 import com.ecosync.domain.subscription.Subscription;
 import com.ecosync.domain.subscription.SubscriptionCountry;
+import com.ecosync.domain.subscription.SubscriptionIndicatorCategory;
 import com.ecosync.infrastructure.persistence.entity.SubscriptionEntity;
 import com.ecosync.infrastructure.persistence.mapper.SubscriptionMapper;
 import com.ecosync.infrastructure.persistence.repository.SubscriptionCountryJpaRepository;
+import com.ecosync.infrastructure.persistence.repository.SubscriptionIndicatorCategoryJpaRepository;
 import com.ecosync.infrastructure.persistence.repository.SubscriptionJpaRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
@@ -19,6 +21,7 @@ public class SubscriptionAdapter implements SubscriptionPort {
 
     private final SubscriptionJpaRepository subscriptionRepository;
     private final SubscriptionCountryJpaRepository countryRepository;
+    private final SubscriptionIndicatorCategoryJpaRepository indicatorCategoryRepository;
     private final SubscriptionMapper mapper;
 
     @Override
@@ -68,6 +71,24 @@ public class SubscriptionAdapter implements SubscriptionPort {
         return countryRepository.findBySubscription_Id(subscriptionId)
                 .stream()
                 .map(mapper::countryToDomain)
+                .toList();
+    }
+
+    @Override
+    public void saveIndicatorCategories(List<SubscriptionIndicatorCategory> categories) {
+        categories.forEach(category -> indicatorCategoryRepository.save(mapper.indicatorCategoryToEntity(category)));
+    }
+
+    @Override
+    public void deleteIndicatorCategoriesBySubscriptionId(Long subscriptionId) {
+        indicatorCategoryRepository.deleteBySubscriptionId(subscriptionId);
+    }
+
+    @Override
+    public List<SubscriptionIndicatorCategory> findIndicatorCategoriesBySubscriptionId(Long subscriptionId) {
+        return indicatorCategoryRepository.findBySubscription_Id(subscriptionId)
+                .stream()
+                .map(mapper::indicatorCategoryToDomain)
                 .toList();
     }
 }
