@@ -4,7 +4,7 @@ import { useState, useEffect, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import IndicatorCategoryCard from '@/components/ui/IndicatorCategoryCard'
 import { api } from '@/lib/api'
-import { MOCK_INDICATOR_CATEGORIES } from '@/lib/mock-data'
+import { useIndicatorCategories } from '@/hooks/useIndicatorCategories'
 import type { ImpactLevel, IndicatorCategorySelection } from '@/types'
 
 // URL 인코딩: "INFLATION:HIGH,EMPLOYMENT:MEDIUM"
@@ -33,6 +33,7 @@ function IndicatorsContent() {
   const countryCodes = (params.get('countries') ?? '').split(',').filter(Boolean)
   const initialCategories = parseCategoriesParam(params.get('categories') ?? '')
 
+  const { categories, loading: categoriesLoading, error: categoriesError } = useIndicatorCategories()
   const [selections, setSelections] = useState<IndicatorCategorySelection[]>(initialCategories)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
@@ -139,18 +140,31 @@ function IndicatorsContent() {
               </span>
             )}
           </p>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {MOCK_INDICATOR_CATEGORIES.map((cat) => (
-              <IndicatorCategoryCard
-                key={cat.code}
-                category={cat}
-                selected={isSelected(cat.code)}
-                impact={getImpact(cat.code)}
-                onToggle={() => toggleCategory(cat.code)}
-                onImpactChange={(impact) => setImpact(cat.code, impact)}
-              />
-            ))}
-          </div>
+          {categoriesLoading ? (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="h-[120px] animate-pulse rounded-2xl border-2 border-zinc-200 bg-zinc-100"
+                />
+              ))}
+            </div>
+          ) : categoriesError ? (
+            <p className="text-sm text-red-500">카테고리 목록을 불러오지 못했어요. 페이지를 새로고침해 주세요.</p>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {categories.map((cat) => (
+                <IndicatorCategoryCard
+                  key={cat.code}
+                  category={cat}
+                  selected={isSelected(cat.code)}
+                  impact={getImpact(cat.code)}
+                  onToggle={() => toggleCategory(cat.code)}
+                  onImpactChange={(impact) => setImpact(cat.code, impact)}
+                />
+              ))}
+            </div>
+          )}
         </div>
 
         {error && <p className="text-sm text-red-500">{error}</p>}

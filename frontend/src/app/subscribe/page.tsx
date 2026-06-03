@@ -14,7 +14,7 @@ function SubscribeContent() {
   const editCountries = params.get('countries')?.split(',').filter(Boolean) ?? []
   const editCategories = params.get('categories') ?? ''
 
-  const { countries, loading: countriesLoading } = useCountries()
+  const { countries, loading: countriesLoading, error: countriesError } = useCountries()
   const [email, setEmail] = useState(editEmail)
   const [selected, setSelected] = useState<string[]>(editCountries)
   const [emailError, setEmailError] = useState('')
@@ -102,6 +102,8 @@ function SubscribeContent() {
                 />
               ))}
             </div>
+          ) : countriesError ? (
+            <p className="text-sm text-red-500">국가 목록을 불러오지 못했어요. 페이지를 새로고침해 주세요.</p>
           ) : (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
               {countries.map((c) => (

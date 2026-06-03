@@ -5,7 +5,7 @@ import { useSearchParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { api } from '@/lib/api'
 import { useCountries } from '@/hooks/useCountries'
-import { MOCK_INDICATOR_CATEGORIES } from '@/lib/mock-data'
+import { useIndicatorCategories } from '@/hooks/useIndicatorCategories'
 import type { ImpactLevel, IndicatorCategorySelection } from '@/types'
 
 function parseCategoriesParam(raw: string): IndicatorCategorySelection[] {
@@ -37,6 +37,7 @@ function CompleteContent() {
   const selectedCategories = parseCategoriesParam(params.get('categories') ?? '')
 
   const { countries } = useCountries()
+  const { categories } = useIndicatorCategories()
   const [copied, setCopied] = useState(false)
   const [cancelling, setCancelling] = useState(false)
 
@@ -104,7 +105,7 @@ function CompleteContent() {
         ) : (
           <div className="flex flex-wrap gap-2">
             {selectedCategories.map((sel) => {
-              const cat = MOCK_INDICATOR_CATEGORIES.find((c) => c.code === sel.code)
+              const cat = categories.find((c) => c.code === sel.code)
               return (
                 <span
                   key={sel.code}

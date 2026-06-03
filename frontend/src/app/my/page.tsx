@@ -4,7 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { api } from '@/lib/api'
 import { useCountries } from '@/hooks/useCountries'
-import { MOCK_INDICATOR_CATEGORIES } from '@/lib/mock-data'
+import { useIndicatorCategories } from '@/hooks/useIndicatorCategories'
 import type { Subscription, ImpactLevel } from '@/types'
 
 const IMPACT_LABEL: Record<ImpactLevel, string> = {
@@ -22,6 +22,7 @@ export default function MyPage() {
   const [cancelling, setCancelling] = useState(false)
 
   const { countries } = useCountries()
+  const { categories } = useIndicatorCategories()
 
   function resetResult() {
     setSubscription(null)
@@ -144,7 +145,7 @@ export default function MyPage() {
           ) : (
             <div className="flex flex-wrap gap-2">
               {subscription.indicatorCategories.map((sel) => {
-                const cat = MOCK_INDICATOR_CATEGORIES.find((c) => c.code === sel.code)
+                const cat = categories.find((c) => c.code === sel.code)
                 return (
                   <span
                     key={sel.code}
