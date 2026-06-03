@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from 'react'
 import { api } from '@/lib/api'
-import { COUNTRIES } from '@/lib/mock-data'
 import type { Country } from '@/types'
 
 export function useCountries() {
@@ -14,10 +13,7 @@ export function useCountries() {
     api
       .get<Country[]>('/api/countries')
       .then(setCountries)
-      .catch(() => {
-        setCountries(COUNTRIES)
-        setError(true)
-      })
+      .catch(() => setError(true))
       .finally(() => setLoading(false))
   }, [])
 
