@@ -8,7 +8,8 @@ public enum IndicatorCategory {
     EMPLOYMENT("고용", List.of("NFP", "실업률", "신규실업수당")),
     GROWTH("성장", List.of("GDP", "소매판매", "산업생산")),
     LEADING("경기선행", List.of("PMI 제조업", "ISM", "소비자신뢰지수")),
-    HOUSING("주택", List.of("건설허가", "주택착공", "기존주택판매"));
+    HOUSING("주택", List.of("건설허가", "주택착공", "기존주택판매")),
+    UNKNOWN("기타", List.of());
 
     private final String displayName;
     private final List<String> sampleIndicators;
