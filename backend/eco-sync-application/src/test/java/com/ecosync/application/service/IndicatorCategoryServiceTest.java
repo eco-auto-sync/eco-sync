@@ -24,11 +24,11 @@ class IndicatorCategoryServiceTest {
     class GetCategories {
 
         @Test
-        @DisplayName("카테고리 6개를 반환한다")
+        @DisplayName("카테고리 7개를 반환한다")
         void getCategories_returnsAllCategories() {
             List<IndicatorCategory> result = sut.getCategories();
 
-            assertThat(result).hasSize(6);
+            assertThat(result).hasSize(7);
         }
 
         @Test
@@ -40,14 +40,15 @@ class IndicatorCategoryServiceTest {
         }
 
         @Test
-        @DisplayName("각 카테고리는 표시명과 예시 지표를 갖는다")
+        @DisplayName("UNKNOWN을 제외한 카테고리는 표시명과 예시 지표를 갖는다")
         void getCategories_eachCategoryHasDisplayNameAndSamples() {
             List<IndicatorCategory> result = sut.getCategories();
 
-            assertThat(result).allSatisfy(category -> {
-                assertThat(category.getDisplayName()).isNotBlank();
-                assertThat(category.getSampleIndicators()).isNotEmpty();
-            });
+            assertThat(result).filteredOn(c -> c != IndicatorCategory.UNKNOWN)
+                    .allSatisfy(category -> {
+                        assertThat(category.getDisplayName()).isNotBlank();
+                        assertThat(category.getSampleIndicators()).isNotEmpty();
+                    });
         }
     }
 }

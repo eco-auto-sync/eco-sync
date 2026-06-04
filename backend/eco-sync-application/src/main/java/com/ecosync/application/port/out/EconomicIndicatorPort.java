@@ -10,4 +10,6 @@ import java.util.Set;
 public interface EconomicIndicatorPort {
     List<EconomicIndicator> findByCountryCodesAndCategoryAndImpacts(
             Set<String> countryCodes, IndicatorCategory category, Set<Importance> impacts);
+
+    void upsertAll(List<EconomicIndicator> indicators);
 }
