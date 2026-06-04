@@ -20,6 +20,7 @@ public class BatchJobController {
 
     private final JobOperator jobOperator;
     private final Job holidayCollectionJob;
+    private final Job indicatorCollectionJob;
 
     @PostMapping("/holiday")
     @ResponseStatus(HttpStatus.ACCEPTED)
@@ -29,4 +30,14 @@ public class BatchJobController {
                 .toJobParameters();
         jobOperator.start(holidayCollectionJob, params);
     }
+
+    @PostMapping("/indicator")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public void triggerIndicatorCollection() throws Exception {
+        JobParameters params = new JobParametersBuilder()
+                .addLocalDateTime("runAt", LocalDateTime.now())
+                .toJobParameters();
+        jobOperator.start(indicatorCollectionJob, params);
+    }
+
 }
